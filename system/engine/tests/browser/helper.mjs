@@ -1,0 +1,62 @@
+// Checks what the helper saves, and what happens when it is gone.
+import { open, PY } from "./chrome.mjs";
+import { execFileSync } from "node:child_process";
+import { readFileSync, writeFileSync } from "node:fs";
+const D = import.meta.dirname, H = process.env.BRAIN_CHECKS, B = H + "/" + process.argv[2], E = D + "/../../../..";
+const env = { ...process.env, PYTHONIOENCODING: "utf-8" };
+const py = code => execFileSync(PY, ["-c", `import sys; sys.path.insert(0, r"${E}/system/engine")\nfrom brain import helper\nfrom brain.config import Brain\nb = Brain(r"${B}")\n${code}`], { encoding: "utf8", env }).trim();
+const brain = (...a) => execFileSync(PY, [E + "/brain", "--root", B, ...a], { encoding: "utf8", env });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const ok = (name, cond, extra = "") => { console.log((cond ? "ok   " : "FAIL ") + name, cond ? "" : extra); if (!cond) process.exitCode = 1; };
+const today = (() => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); })();
+const page = () => readFileSync(`${B}/days/${today}.md`, "utf8");
+let t = Date.now();
+const url = py("print(helper.start(b))");
+ok("helper starts in the background", url.startsWith("http://127.0.0.1:"), url); console.log("     started in", Date.now() - t, "ms");
+const b = await open(url + "#daily");
+const until = async (expr, ms = 9000) => { for (let i = 0; i < ms / 100; i++) { try { if (await b.run(expr)) return true; } catch {} await wait(100); } return false; };
+const pressed = name => `$('.mark[aria-label*="${name}"]').getAttribute('aria-pressed')`;
+try {
+  ok("page loads through it, no errors", await b.run("LIVE && document.querySelectorAll('.mark').length===4"));
+  t = Date.now(); await b.run(`$('.mark[aria-label*="Stretch"]').click()`);
+  ok("tick shows at once, no question asked", await b.run(pressed("Stretch")) === "true" && !(await b.run("!!$('dialog')")));
+  await b.run("await line"); console.log("     saved in", Date.now() - t, "ms");
+  ok("saved in today's file", page().includes("- [x] [[habits/stretch|Stretch]]"));
+  await b.run(`$('.mark[aria-label*="Stretch"]').click(); $('.mark[aria-label*="Gym"]').click(); $('.mark[aria-label*="Read"]').click(); await line`);
+  ok("undo, and quick clicks in a row", page().includes("- [ ] [[habits/stretch|Stretch]]") && page().includes("- [x] [[habits/gym|Gym]]") && /\[x\] 22:00 \[\[habits\/read/.test(page()), page());
+  await b.run(`$('.slab .plus').click()`);
+  const add = async w => { await b.run(`document.activeElement.value=${JSON.stringify(w)}; document.activeElement.form.requestSubmit(); await line`); await wait(60); };
+  await add("Call the <b>bank</b>"); await add("Buy stamps"); await add("Pay rent on 25 December");
+  ok("tasks saved", page().includes("- [ ] Call the <b>bank</b>") && page().includes("- [ ] Buy stamps") && !page().includes("Pay rent"));
+  ok("a later date goes to the list, and it says so", (await b.run(`$('.toast').textContent`)).includes("Friday 25 December") && !(await b.run(`$('.slab').textContent`)).includes("Pay rent"), await b.run(`$('.toast')?.textContent`));
+  await b.run(`[...document.querySelectorAll('.slab .line')].find(l=>l.textContent.includes('Buy stamps')).querySelector('button').click(); await line`);
+  ok("task ticked in the file", page().includes("- [x] Buy stamps"));
+  await b.shot(H + "/h1.png");
+  // a terminal command and a hand edit while the page is open
+  await wait(1500);
+  brain("add", "habit: floss every night");
+  ok("a command in the terminal shows up by itself", await until(`[...document.querySelectorAll('.habit')].some(x=>x.textContent.includes('Floss'))`));
+  const f = `${B}/habits/gym.md`; writeFileSync(f, readFileSync(f, "utf8").replace("title: Gym", "title: Gym and weights"));
+  ok("an edit in another program too", await until(`document.body.textContent.includes('Gym and weights')`));
+  ok("ticks are still there", await b.run(pressed("Read")) === "true");
+  await b.run(`$('.slab .plus').click(); document.activeElement.value='half typed'`);
+  writeFileSync(f, readFileSync(f, "utf8").replace("title: Gym and weights", "title: Gym again")); await wait(5500);
+  ok("never reloads while you are typing", await b.run(`document.activeElement.value`) === "half typed");
+  await b.run(`document.activeElement.value=''; $('.slab .plus').click()`);
+  ok("commits in quiet moments", await (async () => { for (let i = 0; i < 25; i++) { if (execFileSync("git", ["log", "--format=%s", "-12"], { cwd: B, encoding: "utf8" }).includes("on the page")) return true; await wait(1000); } return false; })());
+  const tracked = execFileSync("git", ["ls-files"], { cwd: B, encoding: "utf8" });
+  ok("the secret address is not in git", !tracked.includes("helper.json") && !tracked.includes("writer.lock"));
+  // the helper goes away and comes back at the same address
+  py("print(helper.stop(b))");
+  await b.run(`$('.mark[aria-label*="Meditate"]').click(); await line`); await wait(100);
+  ok("no helper: the tick is taken back and it says why", await b.run(pressed("Meditate")) === "false" && (await b.run(`$('.toast').textContent`)).includes("Not saved"));
+  ok("and a notice stays", await until(`!!$('.offline')`, 14000));
+  const again = py("print(helper.start(b))"); ok("same address again, so a bookmark works", again === url, again);
+  ok("the page recovers by itself", await until(`!$('.offline')`));
+  await b.run(`$('.mark[aria-label*="Meditate"]').click(); await line`); ok("and saves", /\[x\] 07:00 \[\[habits\/meditate/.test(page()), page());
+  const errors = b.errors.filter(e => !/ERR_CONNECTION_REFUSED|Failed to load resource/.test(e)); ok("no page errors", errors.length === 0, errors.join("\n"));
+  const copy = await open("file:///" + B + "/derived/brain.html#daily");
+  await copy.run(`$('.mark').click()`); ok("the plain file says it is a copy", (await copy.run(`$('.toast').textContent`)).includes("copy to read")); await copy.close();
+  await b.go("about:blank"); await wait(300);
+  ok("closing the page lets the helper stop soon", py("import json; print('alive' if helper.ask(helper.settings(b),'v') else 'gone')") === "alive");
+} finally { await b.close(); console.log("stop:", py("print(helper.stop(b))")); }

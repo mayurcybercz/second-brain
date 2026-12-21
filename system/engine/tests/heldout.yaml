@@ -1,0 +1,35 @@
+# Held-out captures: expected kinds were written before the classifier ever saw them.
+# NEVER tune rules.yaml on these; they exist to measure honestly. A space means either is fine.
+# Built-in classifier, empty brain: 19 of 30 right. Lasting items sent to the
+# temporary log: 0 with unsure_to: note (the default), 7 with unsure_to: day.
+samples:
+  - {text: "Pick up the dry cleaning on the way home", kind: "task"}
+  - {text: "gotta renew the bike insurance", kind: "task"}
+  - {text: "ask Mia about the Galway cottage", kind: "task"}
+  - {text: "Electricity meter reading due Friday", kind: "task"}
+  - {text: "Passport expires in March 2029", kind: "note"}
+  - {text: "My shoe size is UK 9", kind: "note"}
+  - {text: "Building maintenance is 45 a month", kind: "note"}
+  - {text: "Parked the car in B2 near the lift", kind: "log note"}
+  - {text: "Grandma's birthday is 14 August", kind: "note schedule"}
+  - {text: "Lunch with the old team was fun", kind: "log"}
+  - {text: "Slept badly, woke up at 4", kind: "log"}
+  - {text: "Got the promotion letter today!", kind: "log"}
+  - {text: "Long walk on the beach with Ana", kind: "log"}
+  - {text: "Stretch for 5 minutes after waking up every day", kind: "habit"}
+  - {text: "Want to cut down on sugar", kind: "goal habit"}
+  - {text: "Swim twice a week", kind: "habit"}
+  - {text: "Practice guitar daily at 8pm", kind: "habit"}
+  - {text: "maybe a newsletter about small kitchens", kind: "idea"}
+  - {text: "App that splits trip costs from photos of bills", kind: "idea"}
+  - {text: "Done is better than perfect", kind: "philosophy collection_item"}
+  - {text: "Say no by default, yes on purpose", kind: "philosophy"}
+  - {text: "The Bear, season 3", kind: "collection_item"}
+  - {text: "Thai place by the old harbour, Leo swears by it", kind: "collection_item"}
+  - {text: "How do heat pumps work in humid climates?", kind: "research"}
+  - {text: "Which flour is best for rye bread?", kind: "research"}
+  - {text: "Save 3000 for the Iceland trip by December", kind: "goal"}
+  - {text: "Football with the guys every Saturday 7am", kind: "schedule habit"}
+  - {text: "Flight to Oslo on 22 Dec at 6:40am", kind: "schedule"}
+  - {text: "Redo the portfolio site: pick a template, write copy, ship", kind: "plan"}
+  - {text: "Really into mechanical keyboards these days", kind: "interest"}

@@ -1,0 +1,84 @@
+# How the built-in classifier recognizes what kind of thing a capture is.
+#
+# Each rule is a regular expression matched against the lowercased text. When
+# it matches, its weight is added to that kind's score; the highest total wins.
+# The classifier also learns from the notes you already have (similar notes
+# vote for their own kind), so moving a misfiled note teaches it too.
+#
+# Kinds: task, schedule, habit, goal, plan, idea, philosophy, research,
+#        collection_item, interest, source, note, log
+# (habit → habits/; log → today's temporary day page, see days/_charter.md)
+version: 1
+rules:
+  # tasks: short, imperative, things to do
+  - {kind: task, weight: 3, pattern: '^(todo|to-do|to do|task)\b'}
+  - {kind: task, weight: 2.5, pattern: '^(remind me to|remember to|don''t forget to|dont forget to|need to|have to|must|i need to|i have to|i must|i should|gotta)\b'}
+  - {kind: task, weight: 2, pattern: '^(call|email|e-mail|text|message|ping|buy|order|book|pay|renew|fix|send|submit|return|cancel|pick up|drop off|clean|wash|finish|complete|file|print|sign|reschedule|confirm|follow up|reply|respond|check|update|install|download|upload|apply|register|contact|ask|tell|get|collect|post|ship|charge|replace|repair|refill|top up|recharge|transfer|draft|prepare|share|move|sort out|set up|setup|organise|organize|write to|visit the)\b'}
+  - {kind: task, weight: 1, pattern: '\b(asap|urgent|by (today|tonight|tomorrow|monday|tuesday|wednesday|thursday|friday|saturday|sunday|eod|end of day))\b'}
+  - {kind: task, weight: 2.5, pattern: '^(read|review|go through|look over|study) (the|my|this|that)\b'}
+  - {kind: task, weight: 4, pattern: '\b(i|we) (also |still |really )?(need to|have to|must|gotta|got to)\b'}
+  - {kind: task, weight: 3, pattern: '\b(i will|i''ll|will) (call|email|text|message|buy|order|book|pay|renew|send|submit|return|fix|pick up|ask|tell)\b'}
+  - {kind: task, weight: 3, pattern: '[,;.] (and )?(call|email|text|message|buy|order|book|pay|renew|send|submit|return|ask|tell|remind)\b.*\b(today|tonight|tomorrow|by|before|next|on)\b'}
+  # schedules: things that happen at a time
+  - {kind: schedule, weight: 2.5, pattern: '\b(every (day|weekday|week|month|year|other|morning|evening|night|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tue|wed|thu|fri|sat|sun)|daily|weekly|monthly|yearly|annually|fortnightly|biweekly)\b'}
+  - {kind: schedule, weight: 2, pattern: '\b(appointment|meeting with|class|session|lesson|dinner with|lunch with|call with|interview|flight|concert|wedding|party|event|webinar|standup|stand-up|checkup|check-up|reservation)\b'}
+  # habits: behaviours to repeat until automatic (personal practices on a daily or weekly rhythm)
+  - {kind: habit, weight: 3.5, pattern: '^(habit|new habit|daily habit|routine)\b'}
+  - {kind: habit, weight: 3.5, pattern: '\b((build|start|form|get into|make)( a| the)? habit|habit of|make it a habit|habit tracker for)\b'}
+  - {kind: habit, weight: 4, pattern: '\b(meditat\w*|exercis\w*|work ?out|workouts?|gym|run|running|jog\w*|walk\w*|stretch\w*|yoga|read(ing)?|journal(ing|ling)?|floss\w*|drink (\d+ |more )?(glasses of |litres of |liters of )?water|sleep (by|before|at)|wake up|no (sugar|alcohol|social media|phone|junk food)|practi[cs]e|study|studying|push-?ups|pranayama|cold shower|skincare|vitamins?)\b.{0,40}\b(every (day|morning|evening|night|weekday)|daily|each (day|morning|evening|night)|[1-7] ?(x|times) (a|per) week|(once|twice|three times) (a|per) week)\b'}
+  - {kind: habit, weight: 4, pattern: '\b(every (day|morning|evening|night)|daily|each (day|morning|evening|night))\b.{0,30}\b(meditat\w*|exercis\w*|work ?out|gym|run|jog\w*|walk\w*|stretch\w*|yoga|read|journal\w*|floss\w*|practi[cs]e|study|push-?ups|pranayama)\b'}
+  # logs: what happened today, passing observations and feelings (they go on today's temporary page)
+  - {kind: log, weight: 3.5, pattern: '^(log|journal|diary|dear diary|today i|tonight i|this morning i|this afternoon i|this evening i|yesterday i)\b'}
+  - {kind: log, weight: 2.5, pattern: '^(met|had|went|saw|talked|spoke|chatted|bumped into|ran into|felt|feeling|feel|was|were|spent|woke|slept|ate|noticed|realised|realized|heard|learnt|got a call|got an email)\b'}
+  - {kind: log, weight: 2.5, pattern: '\b(i feel|i felt|i''m feeling|im feeling|i am feeling|feeling (tired|great|good|low|sad|happy|anxious|stressed|sick|energetic|lazy|burnt out|burned out))\b'}
+  - {kind: log, weight: 1.0, pattern: '\b(today|tonight|this morning|this afternoon|this evening)\b'}
+  - {kind: habit, weight: 4, pattern: '^no (phone|screens?|sugar|alcohol|social media|junk food|caffeine|coffee) (after|before|on|until)\b'}
+  # goals: outcomes you want
+  - {kind: goal, weight: 3, pattern: '^(goal|my goal|aim|resolution)\b'}
+  - {kind: goal, weight: 2.5, pattern: '\b(i want to|i''d like to|i would like to|i will|i''m going to|i am going to|my goal is|aim to|resolve to|i wish to)\b'}
+  - {kind: goal, weight: 1.5, pattern: '\b(by (the )?end of (the |this )?(year|month|quarter)|this year|next year|by 20\d\d|in 20\d\d|lose \d+|save \d+|run a (half|full)? ?marathon|reach|achieve|become fluent|get fit)\b'}
+  - {kind: goal, weight: 2, pattern: '^learn (to|how to)\b'}
+  # plans: efforts with steps and an end
+  - {kind: plan, weight: 3, pattern: '^(plan|project)\b'}
+  - {kind: plan, weight: 2, pattern: '\b(plan to|planning to|project|roadmap|milestone|phase \d|launch|step \d|steps to|mvp|rollout)\b'}
+  - {kind: plan, weight: 3, pattern: '\b(started|starting|began|kicked off|now working on|working on|now building)\s+(building|working on|making|writing|developing|coding|creating|a|the|this|my|on)\b'}
+  # ideas: your own concepts
+  - {kind: idea, weight: 3, pattern: '^(idea|thought|concept|what if|shower thought)\b'}
+  - {kind: idea, weight: 2, pattern: '\b(what if|imagine|it would be (cool|nice|great|interesting|fun)|could (build|make|create|start)|app idea|business idea|startup idea|idea for|idea:|maybe (i|we) (could|should)|wouldn''t it be|someone should)\b'}
+  - {kind: idea, weight: 3, pattern: '\b(we|i|someone) (could|should) (build|make|create|turn|start|design|write|launch|open|run)\b'}
+  # philosophies: beliefs and principles
+  - {kind: philosophy, weight: 3, pattern: '^(principle|belief|rule|lesson|value|mantra)s?\b'}
+  - {kind: philosophy, weight: 2.5, pattern: '\b(i believe|i''ve learned|i have learned|i learned that|lesson learned|the key to|life is|you should always|never (ever )?(trust|let|give up|compare)|always (be|do|say|choose)|the secret (to|of)|what matters (is|most)|is better than|beats)\b'}
+  # research: questions to investigate
+  - {kind: research, weight: 3, pattern: '^(question|q:|research|look into|investigate|find out|explore)\b'}
+  - {kind: research, weight: 2, pattern: '^(how|why|what|which|is|are|does|do|can|could|would)\b.*\?\s*$'}
+  - {kind: research, weight: 1.5, pattern: '\b(look into|find out|research|compare|learn about|read up on|understand how|deep dive|pros and cons)\b'}
+  # collection items: things to keep a list of
+  - {kind: collection_item, weight: 3.5, pattern: '^(book|movie|film|show|series|album|song|podcast|recipe|quote|restaurant|cafe|place|game|app|tool)s?\s*[:\-–]'}
+  - {kind: collection_item, weight: 2.5, pattern: '\b(want to (read|watch|listen to|try|try out|visit|play|explore|check out)|wanna (read|watch|try|explore|check out)|to (read|watch|listen to|explore) list|must (read|watch|try|visit)|worth (exploring|checking out|trying)|recommended( by)?|recommendation|check out the (book|movie|film|show|album|podcast))\b'}
+  - {kind: collection_item, weight: 2, pattern: '^(recipe|ingredients)\b|\b(ingredients|tablespoons?|teaspoons?|tbsp|tsp|preheat|simmer|soak .{1,20} overnight)\b'}
+  - {kind: collection_item, weight: 2.5, pattern: '^["“].{10,}["”]\s*[-—–]\s*\w+'}
+  - {kind: collection_item, weight: 2.5, pattern: '^(try|check out|visit) (the|that|this|out)\b.*\b(place|restaurant|cafe|bar|bakery|app|tool|recipe|trek|museum)\b'}
+  # interests: threads of curiosity
+  - {kind: interest, weight: 2.5, pattern: '\b(interested in|curious about|fascinated by|getting into|been into|new hobby|hobby|rabbit hole)\b'}
+  # notes: facts and reference
+  - {kind: note, weight: 2.5, pattern: '^(note|fyi|info|reference|ref|remember that)\b'}
+  - {kind: note, weight: 2, pattern: '\b(password|wifi|wi-fi|account number|policy number|address is|phone number|pin code|serial number|size is|expires on|valid till|my .{2,20} (is|are) )\b'}
+  - {kind: note, weight: 1.5, pattern: '\b(meeting notes|notes from|takeaways|summary of|key points)\b'}
+  - {kind: note, weight: 1.5, pattern: '^[a-z][a-z0-9 &''/-]{2,30}:\s'}   # "Topic: details" is filed by its form
+  - {kind: note, weight: 1.5, pattern: '^[a-z][\w'' -]{1,45}? (is|are|costs?|weighs?|lives?|works?|owes?|opens?|closes?|takes?|needs?|uses?|belongs?)\b(?!.*\?)'}   # a plain statement of fact
+  - {kind: note, weight: 2, pattern: '\b(number|phone|address|code|serial|plate|size|group|account|model)\b.*\d|\d{5,}'}
+
+# Kinds of collection, recognized by these words, and the list each goes to.
+collections:
+  books:   {title: Books to read,   words: [book, books, read, reading, novel, author]}
+  movies:  {title: Movies to watch, words: [movie, movies, film, films, watch, cinema]}
+  shows:   {title: Shows to watch,  words: [series, show, shows, season, episode, netflix, anime]}
+  music:   {title: Music,           words: [album, albums, song, songs, music, listen, artist, band]}
+  podcasts: {title: Podcasts,       words: [podcast, podcasts, episode]}
+  recipes: {title: Recipes,         words: [recipe, recipes, ingredients, cook, bake, tbsp, tsp, simmer]}
+  quotes:  {title: Quotes,          words: [quote, quotes, said]}
+  places:  {title: Places to go,    words: [restaurant, cafe, place, places, visit, travel, trek, beach]}
+  games:   {title: Games,           words: [game, games, play, gaming]}
+  tools:   {title: Tools to explore, words: [app, apps, tool, tools, software, extension, plugin, plugins, mcp, library, framework, sdk, api, cli, model, models]}
+  explore: {title: Things to explore, words: [explore, exploring, check out]}

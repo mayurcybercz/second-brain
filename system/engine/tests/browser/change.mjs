@@ -1,0 +1,52 @@
+// Checks “remove …” and “change …” in Modify brain, with undo.
+import { open, PY } from "./chrome.mjs"; import { spawn } from "node:child_process"; import { readFileSync, writeFileSync, unlinkSync, existsSync } from "node:fs";
+const D = import.meta.dirname, H = process.env.BRAIN_CHECKS, B = H + "/" + process.argv[2];
+const srv = spawn(PY, [D + "/pc_change.py", B], { env: { ...process.env, PYTHONIOENCODING: "utf-8" } }); let err = ""; srv.stderr.on("data", d => err += d);
+const url = await new Promise(r => { let s = ""; srv.stdout.on("data", d => { s += d; const m = /http\S+/.exec(s); if (m) r(m[0]); }); });
+const wait = ms => new Promise(r => setTimeout(r, ms)); const file = f => readFileSync(`${B}/${f}.md`, "utf8");
+const ok = (name, cond, extra = "") => { console.log((cond ? "ok   " : "FAIL ") + name, cond ? "" : String(extra).slice(0, 600)); if (!cond) process.exitCode = 1; };
+let b;
+try {
+  await wait(1200); b = await open(url + "#daily");
+  const until = async (e, ms = 12000) => { for (let i = 0; i < ms / 100; i++) { try { if (await b.run(e)) return true; } catch {} await wait(100); } return false; };
+  const type = s => b.send("Input.insertText", { text: s });
+  const key = async k => { const c = { Enter: 13, Escape: 27, " ": 32, Tab: 9 }[k] || k.toUpperCase().charCodeAt(0); const t = k === "Enter" ? "\r" : k.length === 1 ? k : undefined;
+    await b.send("Input.dispatchKeyEvent", { type: t ? "keyDown" : "rawKeyDown", key: k, code: k === " " ? "Space" : k, windowsVirtualKeyCode: c, ...(t ? { text: t } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", key: k, windowsVirtualKeyCode: c }); await wait(80); };
+  const box = "$('.composer')", ready = "typeof LIVE!=='undefined' && LIVE && document.readyState==='complete'";
+  const ask = async s => { await until(ready); await b.run(`document.activeElement.blur();$('.composer').hidden||$('.addfield').click();1`); await key("a"); await b.run(`$('textarea').value='';$('textarea').dispatchEvent(new Event('input'));1`); await type(s); };
+  const main = `${box}.querySelector('.main').textContent`, rows = `[...document.querySelectorAll('.found li')].map(l=>(l.querySelector('input').checked?'+':'-')+l.querySelector('label').textContent+': '+[...l.querySelectorAll('div>p')].map(p=>p.textContent).join(' / ')).join('\\n')`;
+  await until(ready);
+  ok("the field says what it can do, on one line", await b.run(`$('.addfield').textContent.startsWith('Modify brain') && $('.addfield span').scrollWidth<=$('.addfield span').clientWidth+1`), await b.run(`$('.addfield span').scrollWidth+' '+$('.addfield span').clientWidth`));
+  await ask("remove umbrella"); ok("the button says it will look first", await b.run(main) === "Find it", await b.run(main));
+  await b.shot(H + "/c0.png"); await key("Enter"); ok("shows three places, none ticked", await until(`document.querySelectorAll('.found li').length===3`) && !/^\+/m.test(await b.run(rows)), await b.run(rows));
+  ok("the private line is hidden until asked for", await b.run(`!$('.found').textContent.includes('Stop losing the umbrella') && $('.found').textContent.includes('Show the private line')`));
+  ok("cannot go on without choosing", await b.run(`${box}.querySelector('.main').disabled`)); await b.shot(H + "/c1.png");
+  await b.run(`[...document.querySelectorAll('.found li')].find(l=>l.textContent.includes('Grocery')).querySelector('input').click()`);
+  ok("says how many go", await b.run(main) === "Remove 1", await b.run(main)); ok("says what hangs below it", /and the 1 line below it/.test(await b.run(rows)), await b.run(rows));
+  await b.run(`${box}.querySelector('.main').click()`);
+  ok("removed from that list only", await until(`/Removed from “Grocery list”/.test($('.toast')?.textContent||'')`) && !/Umbrella|folding/.test(file("worklists/buy")) && /umbrella/.test(file("notes/meals")) && /umbrella/.test(file("notes/self")), await b.run(`$('.toast')?.textContent`));
+  await b.shot(H + "/c2.png"); await b.run(`[...document.querySelectorAll('.toast button')].find(x=>x.textContent==='Undo').click()`);
+  ok("undo puts it back", await until(`/Put back/.test($('.toast')?.textContent||'')`) && /- \[ \] Umbrella\n  - folding, green\n/.test(file("worklists/buy")), await b.run(`$('.toast')?.textContent`));
+  await ask("remove honey"); await key("Enter"); await until(`$('.ways')`);
+  ok("only these words, chosen for me", /milk, honey,/.test(await b.run(rows)) && await b.run(`$('.ways [aria-pressed=true]').textContent==='Only these words'`), await b.run(rows)); await b.shot(H + "/c3.png");
+  await key("Enter"); await wait(100); await b.run(`${box}.hidden||${box}.querySelector('.main').click();1`); await until(`/Removed|Changed/.test($('.toast')?.textContent||'')`);
+  ok("only that word went", /- Muesli, milk, one pinch cinnamon\n/.test(file("notes/meals")), file("notes/meals").slice(180, 330));
+  await ask("change Tunely to 130"); await key("Enter"); await until(`$('.found input[type=text]')`);
+  ok("shows the new wording, ticked", await b.run(`$('.found input[type=text]').value`) === "Tunely | 130 |" && await b.run(main) === "Change 1"); await b.shot(H + "/c4.png");
+  await b.run(`$('.found input[type=text]').focus();$('.found input[type=text]').select()`); await type("Tunely family | 170 |"); await key("Enter");
+  ok("my own wording is saved", await until(`/Changed “Streaming/.test($('.toast')?.textContent||'')`) && file("notes/subs").includes("| Tunely family | 170 | |\n"), file("notes/subs").slice(-120));
+  await ask("fix the spelling in meals"); await key("Enter"); ok("shows it is looking", await until(`$('.found .thinking')`, 2000));
+  ok("the AI's ideas come unticked", await until(`document.querySelectorAll('.found li').length===2`) && !/^\+/m.test(await b.run(rows)) && /Suggested by the AI/.test(await b.run(`$('.found').textContent`)), await b.run(rows)); await b.shot(H + "/c5.png");
+  await b.run(`$('.found input').click();${box}.querySelector('.main').click()`); ok("only the ticked one", await until(`/Changed “Meals”/.test($('.toast')?.textContent||'')`) && /receive enough/.test(file("notes/meals")) && !/pinch of/.test(file("notes/meals")));
+  writeFileSync(B + "/away", ""); await ask("fix the spelling in meals"); await key("Enter"); ok("AI away: says so, offers the lines", await until(`/a game is using|standing aside/i.test($('.found').textContent) && document.querySelectorAll('.found input[type=text]').length>0`), await b.run(`$('.found').textContent`)); unlinkSync(B + "/away");
+  await key("Escape"); ok("Escape goes back to adding", await b.run(`$('.found').hidden && !${box}.hidden`)); await key("Escape"); ok("and then closes", await b.run(`${box}.hidden`));
+  await ask("remove the xylophone"); await key("Enter"); ok("not found: says so, offers adding", await until(`/“xylophone”|xylophone/.test($('.found').textContent) && !${box}.querySelector('.quiet').hidden && ${box}.querySelector('.main').hidden`), await b.run(`${box}.textContent`)); await b.shot(H + "/c6.png");
+  await ask("remove the note board games"); await key("Enter"); await until(`document.querySelectorAll('.found li').length===1`); ok("a whole note: to the archive", await b.run(main) === "Move to archive"); await b.run(`${box}.querySelector('.main').click()`);
+  ok("archived", await until(`/to the archive/.test($('.toast')?.textContent||'')`) && existsSync(B + "/archive/collections/game.md"));
+  await ask("Fix the leaking tap"); ok("a task still says Add", await b.run(main) === "Add"); await key("Enter"); ok("and is simply added", await until(`/Added to|Saved as/.test($('.toast')?.textContent||'')`), await b.run(`$('.toast')?.textContent`));
+  await until(ready); await b.run("document.activeElement.blur();1"); await key("/"); await type("remove soap"); await wait(120); ok("the search box offers it too", /Change it in your notes/.test(await b.run("results.textContent"))); await key("Enter"); ok("and opens the same list", await until(`document.querySelectorAll('.found li').length===1 && !${box}.hidden`));
+  for (const w of [1100, 820, 600, 390]) { await b.send("Emulation.setDeviceMetricsOverride", { width: w, height: 800, deviceScaleFactor: 1, mobile: false }); await wait(150);
+    ok("fits at " + w, await b.run(`document.documentElement.scrollWidth<=innerWidth && (r=>r.left>=0&&r.right<=innerWidth+1)(${box}.getBoundingClientRect()) && $('.brand').offsetHeight<30 && $('.addfield').offsetHeight<50`), await b.run(`document.documentElement.scrollWidth+' '+JSON.stringify(${box}.getBoundingClientRect())+' '+$('.addfield').offsetHeight`)); }
+  await b.shot(H + "/c7.png"); ok("nothing stray", !/undefined|\[object|NaN/.test(await b.run("document.body.innerText"))); ok("no errors in the page", !b.errors.length, b.errors.join("\n")); ok("no problems noted by the helper", !existsSync(B + "/system/state/helper.log"), existsSync(B + "/system/state/helper.log") && readFileSync(B + "/system/state/helper.log", "utf8"));
+} catch (e) { console.log("STOPPED", e.message); process.exitCode = 1; } finally { if (b) await b.close(); srv.kill(); }
+if (err) console.log("helper said:", err.slice(0, 800));

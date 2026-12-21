@@ -1,0 +1,20 @@
+__pycache__/
+*.pyc
+.DS_Store
+.obsidian/workspace*
+system/log/cron.log
+# the visual page: rebuilt on every run, and it holds a full copy of every note
+derived/brain.html
+# the page's helper: its secret address, its notes, and the write lock
+system/state/helper.json
+system/state/helper.log
+system/state/writer.lock
+# the backup password (kept by Windows for this account) and when the last copy was made
+system/state/backup.key
+system/state/backup.json
+# which AI is resting, and the search index made from the notes
+system/state/ai.json
+system/state/ask.json
+# the phones that are connected, and the fingerprint of the PIN
+system/state/phone.json
+system/state/phone.tmp

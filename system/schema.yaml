@@ -1,0 +1,43 @@
+# Global schema shared by every compartment. Human-owned: change it only
+# through an amendment (see CONSTITUTION.md, Article 10).
+version: 1
+
+# Every node, in every compartment, must carry these fields.
+always_required: [id, type, title, status, created, updated]
+
+# The order fields are written in. Unlisted fields keep their own order after these.
+field_order: [id, type, title, aliases, status, category, tags, board, shelf, sensitive, created, updated, tidied, reviewed, author, ai_policy, importance, summary, links, source]
+
+# No proposal may set these. Only the engine (or you, by hand) writes them.
+protected_fields: [id, type, created, author]
+
+# Optional fields any node may carry, validated everywhere.
+common_fields:
+  importance: {type: int, min: 1, max: 5}
+  reviewed: {type: datetime}
+  ai_policy: {type: enum, values: [propose, edit]}
+  author: {type: enum, values: [human, ai, mixed]}
+  tags: {type: list}
+  category: {type: str}
+  board: {type: enum, values: [daily, brain]}        # which board it shows on; default: the charter's
+  shelf: {type: enum, values: [todos, shopping, routines, watch, scratch]}   # where it sits on Daily life
+  sensitive: {type: enum, values: [true, false]}     # blurred on screen until clicked (the file itself is not protected)
+  tidied: {type: date}                               # an approved tidy replaced the body; the capture keeps the original
+
+# The relation vocabulary for typed links in frontmatter:
+#   links:
+#     - {rel: serves, to: <node id>}
+# "judgment" relations always need a human decision when proposed by an AI.
+relations:
+  serves:        {inverse: served_by,    description: moves toward a goal or an area}
+  part_of:       {inverse: has_part,     description: is a component of}
+  supports:      {inverse: supported_by, description: is evidence or an argument for}
+  contradicts:   {symmetric: true, judgment: true, description: is in tension with}
+  refines:       {inverse: refined_by,   description: sharpens or narrows}
+  derived_from:  {inverse: source_of,    description: was produced from (provenance)}
+  inspired_by:   {inverse: inspired,     description: was sparked by}
+  related:       {symmetric: true,       description: is connected to}
+  blocks:        {inverse: blocked_by,   description: must finish before}
+  supersedes:    {inverse: superseded_by, judgment: true, description: replaces}
+  about:         {inverse: subject_of,   description: is about an interest or topic}
+  scheduled_for: {inverse: has_schedule, description: is time-boxed by a schedule}

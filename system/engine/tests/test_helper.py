@@ -1,0 +1,141 @@
+"""Tests for the page's helper: who may come in, what it saves, and when it stops."""
+import json
+import threading
+import time
+import unittest
+import urllib.error
+import urllib.request
+from datetime import timedelta
+
+from test_organize import NOW, Base
+
+from brain import helper
+from brain.config import Brain
+from brain.lock import writing
+from brain.vault import Vault
+
+TODAY = NOW.date().isoformat()
+
+
+class Helper(Base):
+    def setUp(self):
+        super().setUp()
+        self.now = NOW
+        self.capture("Gym 3 times a week")
+        self.run_organize()
+        self.gym = next(n.id for n in Vault(self.brain).live() if n.type == "habit")
+        s = helper.settings(self.brain)
+        helper.save_settings(self.brain, {**s, "port": 0})      # any free port
+        self.server = helper.Server((helper.HOST, 0), s["key"], helper.Keeper(lambda: Brain(self.root, now=self.now)))
+        self.port, self.key = self.server.server_address[1], s["key"]
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+
+    def tearDown(self):
+        self.server.shutdown()
+        self.server.server_close()
+        super().tearDown()
+
+    def call(self, path, body=None, key=None, **headers):
+        own = f"http://127.0.0.1:{self.port}"
+        head = {"Origin": own, "Content-Type": "application/json", **{k.replace("_", "-"): v for k, v in headers.items()}}
+        req = urllib.request.Request(f"{own}/{self.key if key is None else key}/{path}", headers={k: v for k, v in head.items() if v},
+                                     data=None if body is None else json.dumps(body).encode() if not isinstance(body, bytes) else body)
+        try:
+            with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=20) as r:
+                return r.status, r.read().decode("utf-8"), r.headers
+        except urllib.error.HTTPError as e:
+            return e.code, e.read().decode("utf-8"), e.headers
+
+    def tick(self, state="done", **more):
+        return self.call("click", {"id": "x", "do": "habit", "node": self.gym, "date": TODAY, "state": state, **more})
+
+    def test_only_the_page_itself_may_come_in(self):
+        self.assertEqual(self.call("")[0], 200)
+        self.assertEqual(self.call("", key="guess")[0], 404)
+        self.assertEqual(self.call("", key="")[0], 404)
+        self.assertEqual(self.call("", Host="evil.example:80")[0], 404)         # a web address pointed at this computer
+        for origin in ("https://evil.example", "null", None, f"http://127.0.0.1:{self.port + 1}"):
+            status, _, _ = self.call("click", {"do": "habit", "node": self.gym, "date": TODAY, "state": "done"}, Origin=origin)
+            self.assertEqual(status, 404, origin)
+        self.assertEqual(self.call("click", b"x" * 9000)[0], 413)
+        self.assertEqual(self.call("click", b"not json")[0], 400)
+        self.assertEqual(self.call("../../CONSTITUTION.md")[0], 404)
+        self.assertNotIn("[x]", self.read(f"days/{TODAY}.md"))
+        head = self.call("")[2]
+        self.assertEqual((head["X-Frame-Options"], head["Referrer-Policy"], head["Access-Control-Allow-Origin"]), ("DENY", "no-referrer", None))
+        self.assertEqual(self.server.server_address[0], "127.0.0.1")
+
+    def test_a_click_is_saved_at_once_and_shown_on_the_next_load(self):
+        status, text, _ = self.tick()
+        self.assertEqual((status, json.loads(text)["ok"]), (200, True))
+        self.assertIn("- [x] [[habits/gym|Gym]]", self.read(f"days/{TODAY}.md"))
+        self.assertIn("1 of 3 this week", self.call("")[1])
+        self.tick("open")
+        self.assertIn("- [ ] [[habits/gym|Gym]]", self.read(f"days/{TODAY}.md"))
+        status, text, _ = self.call("click", {"do": "delete", "node": self.gym, "extra": "x\ny"})
+        self.assertFalse(json.loads(text)["ok"])
+        self.assertNotIn("extra", self.read("system/page/events.jsonl"))
+
+    def test_the_version_changes_and_a_click_says_which_it_made(self):
+        v = lambda: json.loads(self.call("v")[1])["v"]
+        html = self.call("")[1]
+        first = v()
+        self.assertIn(f'<html data-v="{first}"', html)      # the page knows which version it is
+        r = json.loads(self.tick()[1])                      # another open page (the phone) has to notice it; the one that clicked is told
+        self.assertEqual((r["was"], r["v"]), (first, v()))
+        self.assertNotEqual(r["v"], first)
+        first = r["v"]
+        p = self.root / "habits/gym.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("# Gym", "# Gym\n\nLeg day on Friday."), encoding="utf-8")
+        second = v()
+        self.assertNotEqual(second, first)
+        self.assertIn("Leg day on Friday.", self.call("")[1])
+        self.now = NOW + timedelta(days=1)                  # midnight passes while the page is open
+        self.assertNotEqual(v(), second)
+        self.assertTrue((self.root / f"days/{self.now.date().isoformat()}.md").exists())
+
+    def test_an_open_page_gets_new_data_without_loading_again(self):
+        html = self.call("")[1]
+        first = json.loads(self.call("data")[1])
+        self.assertIn(f'<html data-v="{first["v"]}" data-code="{first["code"]}"', html)     # made by the code that answers
+        self.assertEqual(first["data"]["day"]["habits"][0]["title"], "Gym")
+        p = self.root / "habits/gym.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("# Gym", "# Gym\n\n</script> day on Friday."), encoding="utf-8")
+        second = json.loads(self.call("data")[1])
+        self.assertNotEqual(second["v"], first["v"])
+        self.assertTrue(any("</script> day on Friday." in (n.get("body") or "") for n in second["data"]["nodes"]))
+        self.assertEqual(self.call("data", key="guess")[0], 404)
+
+    def test_clicks_wait_for_a_running_command(self):
+        held, done = threading.Event(), []
+
+        def command():      # another process would hold the file lock; here the same lock in another thread
+            with writing(self.brain):
+                held.set()
+                time.sleep(0.5)
+                done.append("command")
+        threading.Thread(target=command, daemon=True).start()
+        held.wait(5)
+        self.assertTrue(json.loads(self.tick()[1])["ok"])
+        self.assertEqual(done, ["command"])
+
+
+class Life(Base):
+    def test_it_stops_by_itself_and_sooner_after_goodbye(self):
+        helper.save_settings(self.brain, {"key": "k" * 30, "port": 18377})
+        t = threading.Thread(target=helper.serve, args=(lambda: self.brain, 0.05), daemon=True)
+        t.start()
+        for _ in range(100):
+            if helper.ask(helper.settings(self.brain), "v"):
+                break
+            time.sleep(0.05)
+        s = helper.settings(self.brain)
+        self.assertEqual(helper.ask(s, "v")["code"], helper.code_version())
+        helper.ask(s, "bye", post=True)
+        t.join(10)
+        self.assertFalse(t.is_alive())
+        self.assertIsNone(helper.ask(s, "v"))
+
+
+if __name__ == "__main__":
+    unittest.main()

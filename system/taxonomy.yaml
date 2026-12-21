@@ -1,0 +1,78 @@
+# The living taxonomy: categories (what things are about) and tags (free labels).
+#
+# The engine maintains this file: it creates categories and tags when nothing
+# fits, promotes them once they are used, merges duplicates, splits crowded
+# categories and retires empty ones. You can edit it any time:
+#   - rename a category's `name`, add `keywords`, add `aliases`
+#   - move a category by changing its `parent`
+#   - merge one into another with `merged_into: <id>`
+# Your edits win; the engine never undoes them.
+#
+# Seed categories start dormant and appear in dashboards once something uses them.
+version: 1
+categories:
+  unsorted:
+    name: Unsorted
+    status: system
+    keywords: []
+  health:
+    name: Health
+    status: seed
+    keywords: [health, doctor, dentist, sleep, medicine, medication, physio, physiotherapy, therapy, therapist, symptom, checkup, hospital, clinic, diet, weight, nutrition, vitamin, injury, knee, back, pain, blood, test, allergy, mental, anxiety, stress]
+  fitness:
+    name: Fitness
+    status: seed
+    keywords: [fitness, run, running, runner, marathon, gym, workout, yoga, swim, swimming, cycling, cycle, training, exercise, stretch, stretching, strength, cardio, zone, endurance, hike, hiking, sport, football, tennis, pace, 5k, 10k, climbing, pilates, badminton, rowing, walking]
+  food:
+    name: Food and cooking
+    status: seed
+    keywords: [food, recipe, cook, cooking, meal, dinner, lunch, breakfast, bake, baking, restaurant, cafe, curry, grocery, groceries, kitchen, spice, rice, bread, chicken, vegetable, soup, sauce, dessert, coffee, tea, ingredient, ingredients, pasta, stew, salad, vegan, oven, herbs]
+  work:
+    name: Work and career
+    status: seed
+    keywords: [work, job, career, office, client, clients, meeting, manager, team, promotion, salary, interview, resume, cv, colleague, deadline, report, presentation, boss, hiring, stakeholder, standup, product, roadmap, sprint, linkedin]
+  learning:
+    name: Learning
+    status: seed
+    keywords: [learn, learning, course, study, studying, book, books, read, reading, language, spanish, french, german, japanese, class, lecture, skill, skills, tutorial, practice, exam, certificate, certification, university, degree, portuguese, italian, chinese]
+  money:
+    name: Money
+    status: seed
+    keywords: [money, finance, finances, bank, budget, invest, investing, investment, tax, taxes, savings, save, loan, credit, card, insurance, rent, bill, bills, payment, expense, expenses, fund, stocks, shares, salary, refund, mortgage, pension, pay, wages]
+  home:
+    name: Home
+    status: seed
+    keywords: [home, house, flat, cleaning, clean, repair, plumber, electrician, furniture, garden, plants, landlord, laundry, electricity, maintenance, kitchen, room, sofa, appliance, internet, wifi, renovation, contractor, tap, leak, leaking, apartment, heating, boiler, shelf, bathroom, window, glazier, roof, moving, neighbour]
+  relationships:
+    name: Family and friends
+    status: seed
+    keywords: [family, mum, mom, mother, dad, father, sister, brother, wife, husband, partner, friend, friends, kids, kid, son, daughter, birthday, wedding, anniversary, gift, parents, grandma, grandpa, cousin, relative, relationship, baby, nephew, niece, neighbour]
+  travel:
+    name: Travel
+    status: seed
+    keywords: [travel, trip, flight, hotel, visa, passport, holiday, vacation, itinerary, airport, train, beach, mountains, packing, luggage, tour, abroad, airbnb, museum, hostel, ferry]
+  creativity:
+    name: Creativity
+    status: seed
+    keywords: [write, writing, art, music, guitar, piano, song, songs, draw, drawing, painting, paint, photo, photos, photography, design, poem, poetry, story, novel, blog, newsletter, video, sketch, craft, creative, pottery, knitting, printing, ink, poster, choir]
+  technology:
+    name: Technology
+    status: seed
+    keywords: [app, apps, software, code, coding, programming, python, javascript, ai, llm, computer, laptop, phone, server, website, api, model, data, database, startup, saas, tool, tools, automation, github, script, plugin, extension, 3d, agent, agents]
+  mind:
+    name: Mind and meaning
+    status: seed
+    keywords: [belief, believe, principle, principles, philosophy, values, value, meaning, purpose, mindset, habit, habits, discipline, focus, stoic, stoicism, meditation, journal, journaling, gratitude, happiness, consistency, character, wisdom, life, ego, fear, courage, decision, decisions, tired, patience, kindness]
+  knowledge:
+    name: Notes and productivity
+    status: seed
+    keywords: [productivity, notes, note, second, brain, system, systems, review, planning, organize, organization, pkm, workflow, voice, memo, zettelkasten, obsidian, knowledge, memory, inbox, capture, task, tasks, calendar, time, backup]
+  entertainment:
+    name: Entertainment
+    status: seed
+    keywords: [movie, movies, film, films, series, show, shows, netflix, album, podcast, podcasts, game, games, gaming, anime, concert, comedy, documentary, watch, listen]
+  admin:
+    name: Life admin
+    status: seed
+    keywords: [admin, document, documents, form, forms, renew, renewal, license, licence, registration, government, passport, insurance, warranty, subscription, account, password, address, appointment, council]
+tags: {}

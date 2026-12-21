@@ -1,0 +1,55 @@
+# Labelled captures for measuring the built-in classifier (kind, and top-level category).
+# category: null means "no strong topic"; it is not scored.
+samples:
+  - {text: "Call the bank about the card replacement tomorrow", kind: task, category: money}
+  - {text: "remind me to renew my passport before March", kind: task, category: admin}
+  - {text: "Buy running shoes", kind: task, category: fitness}
+  - {text: "Email the landlord about the leaking tap", kind: task, category: home}
+  - {text: "Pay electricity bill by 20/12", kind: task, category: money}
+  - {text: "Book flights to Porto for the long weekend", kind: task, category: travel}
+  - {text: "need to submit the quarterly report by friday", kind: task, category: work}
+  - {text: "Pick up mum's medicine from the pharmacy", kind: task, category: health}
+  - {text: "Dentist appointment on Friday at 10:30am", kind: schedule, category: health}
+  - {text: "Yoga class every Tuesday and Thursday at 7pm", kind: schedule, category: fitness}
+  - {text: "Team standup every weekday at 9:30", kind: schedule, category: work}
+  - {text: "Dinner with Ana on Saturday at 8pm", kind: schedule, category: [relationships, food]}
+  - {text: "Water the plants every 3 days", kind: schedule, category: home}
+  - {text: "I want to run a half marathon by next March", kind: goal, category: fitness}
+  - {text: "Goal: save 5000 for an emergency fund this year", kind: goal, category: money}
+  - {text: "I'd like to become fluent in Spanish in 2027", kind: goal, category: learning}
+  - {text: "I want to read 24 books this year", kind: goal, category: learning}
+  - {text: "Plan the kitchen renovation: budget, contractor, timeline", kind: plan, category: home}
+  - {text: "Project: launch the newsletter, step 1 pick a platform", kind: plan, category: creativity}
+  - {text: "Idea: an app that turns voice memos into weekly summaries", kind: idea, category: [technology, knowledge]}
+  - {text: "What if the weekly review was a 10 minute voice note?", kind: idea, category: knowledge}
+  - {text: "Business idea: subscription for home-cooked lunch boxes", kind: idea, category: food}
+  - {text: "It would be cool to build a tiny sauna on the roof", kind: idea, category: null}
+  - {text: "I believe rest is part of training, not a break from it", kind: philosophy, category: fitness}
+  - {text: "Principle: never make big decisions when tired", kind: philosophy, category: mind}
+  - {text: "Lesson learned: consistency beats intensity", kind: philosophy, category: mind}
+  - {text: "How does zone 2 training actually improve endurance?", kind: research, category: fitness}
+  - {text: "Look into index funds vs savings accounts for long term savings", kind: research, category: money}
+  - {text: "Why do some habits stick and others don't?", kind: research, category: mind}
+  - {text: "Book: Atomic Habits by James Clear", kind: collection_item, category: mind}
+  - {text: "Want to watch Past Lives, recommended by Leo", kind: collection_item, category: entertainment}
+  - {text: "Recipe: lentil soup - soak the lentils overnight, simmer with butter and cream", kind: collection_item, category: food}
+  - {text: "\"The obstacle is the way.\" - Marcus Aurelius", kind: collection_item, category: null}
+  - {text: "Podcast: Huberman on sleep, recommended by Mia", kind: collection_item, category: health}
+  - {text: "Been getting into beekeeping lately", kind: interest, category: null}
+  - {text: "Curious about Japanese woodworking joints", kind: interest, category: null}
+  - {text: "https://example.com/long-article-about-memory", kind: source, category: null}
+  - {text: "Note: wifi password for the studio is blue-heron-42", kind: note, category: home}
+  - {text: "Car insurance policy number is 77812-AB, expires on 3 June", kind: note, category: [admin, money]}
+  - {text: "Meeting notes from client call: they want the demo moved to January", kind: note, category: work}
+  # v0.3: habits and the day page (log entries; tasks for today stay kind task)
+  - {text: "habit: meditate 10 min every morning", kind: habit, category: null}
+  - {text: "Gym 3 times a week", kind: habit, category: fitness}
+  - {text: "Read 20 pages before bed every night", kind: habit, category: learning}
+  - {text: "Start journaling every evening after dinner", kind: habit, category: null}
+  - {text: "Floss every night before bed", kind: habit, category: health}
+  - {text: "habit: cold shower every morning", kind: habit, category: health}
+  - {text: "Met Tom at the cafe, he suggested trying Obsidian Canvas", kind: log, category: null}
+  - {text: "Feeling tired after the long planning meeting", kind: log, category: null}
+  - {text: "Today I finally fixed the bike chain", kind: log, category: null}
+  - {text: "Had a long call with mum about the wedding", kind: log, category: null}
+  - {text: "Pay the electricity bill today", kind: task, category: money}

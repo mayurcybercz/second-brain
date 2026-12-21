@@ -1,0 +1,5 @@
+# Keep LF line endings on every OS so hashes and diffs stay stable.
+* text=auto eol=lf
+*.cmd text eol=crlf
+# Your brain grows its own categories: an update of the engine never replaces them (`brain setup` switches this on).
+system/taxonomy.yaml merge=ours

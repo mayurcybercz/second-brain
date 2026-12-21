@@ -1,0 +1,97 @@
+# Engine configuration. Human-owned.
+timezone: ""             # empty: the time zone of this computer. Or name one, for example Europe/Lisbon
+
+# Commit every engine change separately when the brain is a git repository,
+# so any automated change can be undone with `git revert`.
+auto_commit: true
+
+# Order compartments appear in indexes and dashboards.
+compartment_order: [areas, goals, plans, habits, worklists, schedules, ideas, research, philosophies, collections, interests, notes, days, inbox, sources]
+
+now:
+  horizon_days: 7        # schedule and due-date window shown in derived/now.md
+  max_items: 12          # cap per list, to keep the hot context small
+
+inbox:
+  max_age_days: 3        # unprocessed captures older than this get flagged
+
+resurface:
+  per_week: 4            # old ideas, beliefs and interests brought back each week
+
+links:
+  ai_may_link_human_nodes: true   # agents may add non-judgment links to human-owned nodes
+
+duplicates:
+  title_similarity: 0.88 # titles this similar (0-1) within one compartment are flagged
+
+suggestions:
+  max_pairs: 15          # candidate connections listed in the reflection brief
+  min_similarity: 0.18
+
+vitality:
+  dormant_below: 0.25    # active nodes below this score are suggested for cooling
+
+dates: dmy               # read 20/12 as 20 December (use mdy for 12/20)
+
+# Self-organization: how captures are filed and labelled.
+classifier:
+  backend: ai            # ai (Claude and the AI on this computer, see `ai:`) | heuristic (built in, offline) | command (any program)
+  command: ""            # for backend: command. A program that reads a prompt on stdin and prints JSON.
+  timeout_seconds: 60
+  min_confidence: 0.25   # below this, an item is not guessed: it goes where unsure_to says
+  unsure_to: note        # note (the permanent notes shelf) | day (today's log, temporary; #keep promotes)
+  unsure_log_max_chars: 200   # with unsure_to: day, longer unsure captures still go to notes
+  archival_channels: [import, day page]   # captures from these channels never go to the day log
+  check_below: 0.5       # filings less certain than this are listed for a quick check
+  max_tags: 4
+  default_worklist: To do
+
+# The two AIs (system/engine/brain/ai.py). Claude works through your own Claude plan
+# and never gets anything private; the one on this computer (Ollama) may read everything.
+ai:
+  enabled: false               # true once Claude Code or Ollama is set up (see “AI” in README.md)
+  filing: [claude, local]      # who files new things, first to last; the built-in rules come after
+  answers: [claude, local]     # who answers questions
+  claude:
+    filing: haiku
+    answers: sonnet
+  local:
+    model: qwen3:8b
+    search: nomic-embed-text   # finds notes by meaning
+    address: http://127.0.0.1:11434
+
+taxonomy:
+  match_threshold: 0.25      # how well text must fit a category to join it
+  new_category_min_items: 2  # built-in classifier: unsorted items sharing a theme needed to found a category
+  split_at: 20               # a category with more members than this gets subcategories
+  retire_empty_after_days: 30
+  suggest_compartment_at: 8  # notes sharing one category before a new compartment is suggested
+  suggest_area_at: 8         # items in a top-level category with no area before an area is suggested
+
+# Day pages (days/): the temporary part of the brain.
+days:
+  carry_limit: 3         # an open task carried over this many times moves to the default worklist
+  keep_tag: "#keep"      # a log or notes line ending with this joins the permanent brain
+
+# The visual page (`brain ui`). Its helper answers only this computer.
+page:
+  port: 8377             # the next free one is used if something else has it
+
+# Locked copies of the whole project (`brain backup`). The password is never in this file.
+backup:
+  folder: ""             # empty: off. `google drive`, or a full path: a folder Dropbox or iCloud uploads, or a USB drive
+  project: ""            # with the brain inside a bigger project: the way up to it (../..), and it goes in too
+  warn_after_days: 3     # the page says so when the last copy is older than this
+
+# Habits (habits/): read from the ticks on day pages.
+habits:
+  max_building: 4            # more habits being built at once than this is flagged (H002)
+  automatic_after_days: 66   # earliest 'established' is proposed: the median time to automatic (the mean is 106-154)
+  established_at: 0.85       # 30-day adherence at which 'established' is proposed (H004)
+  struggling_below: 0.3      # 30-day adherence below this is flagged for you (H003)
+  focus: 2                   # hardest habits shown in now.md and the weekly review
+
+evolve:
+  auto_at: 0.6    # how clearly a capture must point at an existing item to update it automatically
+  ask_at: 0.45    # above this (with a progress word), you are asked instead
+  margin: 0.12    # the best match must beat the runner-up by this much to act alone

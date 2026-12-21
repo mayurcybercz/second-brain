@@ -1,0 +1,69 @@
+# What happened on the days before today. Used by `brain example`, never by a real brain.
+
+# One letter a day, yesterday first: x done, - skipped, . missed
+ticks:
+  x-h-stretch: "xxxxxxxxxxxxxxxxxxxxxxx-xxxxx.xxxxxx"
+  x-h-walk:    "x.xx.x.x-xx..xxx.x.xx..xx.x.x.xx.x.."
+  x-h-page:    "xxxx.xxxxxx-xxx.xxxxx.xx..xxxxx.x.xx"
+  x-h-port:    ".xx.x..xxx.xx..x.xx.x..x.xx"
+
+skipped: {x-h-stretch: "a cold", x-h-walk: "rain all day", x-h-page: "dinner at Tom's"}
+
+log:
+  -1: ["12:40 Rain stopped just in time for the walk", "21:50 Wrote about the harbour blue. Two pages, not one"]
+  -2: ["19:55 Lost at swimming, bought the tea"]
+  -4: ["08:30 The blackbird on the roof started at five"]
+  -5: ["17:20 Six glaze tiles out of the kiln, one of them lovely"]
+  -8: ["20:10 Leo called. We laughed, which was new"]
+  -12: ["10:05 6K by the river, no walking"]
+  -19: ["15:30 A customer held the mug with her thumb in the clay mark"]
+
+today:
+  done: [x-h-stretch]
+  tasks: ["[x] Water the seed trays", "[ ] Wrap Mia's parcel", "[ ] Write lines for three pots"]
+  log: ["07:20 Stretched while the kettle boiled"]
+
+# Added yesterday, not filed yet: the engine finds a place for each.
+inbox:
+  - {text: "Idea: a pottery stamp in the shape of a tiny tree", channel: phone}
+  - {text: "Buy brown paper tape", channel: typed}
+  - {text: "started drawing the price stickers in inkscape", channel: typed}
+  - {text: "Film: Perfect Days, recommended by Ana", channel: phone}
+  - {text: "Why does wood ash glaze run so much?", channel: voice}
+
+# Changes that wait for an OK in Sync.
+proposals:
+  - proposal: p-tidy
+    actor: claude
+    protocol: tidy
+    rationale: "Tidy Quiet evenings: spelling, and one repeated line removed."
+    ops:
+      - op: replace_body
+        node: x-quiet
+        text: |
+          # Quiet evenings
+
+          No screens.
+
+          1. Phone in the hall by ten.
+          2. Lamps low, kettle on.
+          3. A book or a game, not the news.
+          4. Bed before eleven, really.
+  - proposal: p-link
+    actor: gardener
+    protocol: reflect
+    rationale: "The thumb mark came up in your log twice: this ties the idea to the notes it could grow from."
+    ops:
+      - {op: add_link, node: x-thumb, rel: related, to: x-glaze-diary}
+  - proposal: p-belief
+    actor: gardener
+    protocol: reflect
+    rationale: "Your own ticks support this belief. Beliefs are yours, so it waits for you."
+    ops:
+      - {op: append_section, node: x-small, heading: Evidence, text: "- Morning stretch: four weeks without a miss, and the smallest version is one stretch"}
+  - proposal: p-progress
+    actor: gardener
+    protocol: reflect
+    rationale: "Your log says 6K by the river without walking. This adds it to the goal it belongs to."
+    ops:
+      - {op: append_section, node: x-run, heading: Progress log, text: "- 6K by the river, no walking (from the day page)"}
