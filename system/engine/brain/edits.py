@@ -21,7 +21,7 @@ from .vault import Vault
 MAX_TEXT = 400_000
 CHANGED = "it was changed in another program since you opened it"
 COMMENT_RX = re.compile(r"<!--.*?-->", re.DOTALL)
-KIND = {"philosophy": "principle", "collection": "list", "worklist": "list"}
+KIND = {"philosophy": "principle", "collection": "list", "worklist": "list", "research": "question"}
 
 
 # ---------------------------------------------------------------- adding

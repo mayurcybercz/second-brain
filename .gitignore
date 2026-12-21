@@ -18,3 +18,5 @@ system/state/ask.json
 # the phones that are connected, and the fingerprint of the PIN
 system/state/phone.json
 system/state/phone.tmp
+# the guide, built from guide/ (it is published elsewhere)
+guide/out/

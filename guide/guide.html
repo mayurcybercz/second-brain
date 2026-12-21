@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="guide" data-time="morning">
+<head>
+<meta charset="utf-8">
+<title>Living second brain</title>
+<meta name="claude:search" content="A visual guide to an open second brain: plain text notes that file, link and repair themselves. Scroll through one day with it, see how something you add finds its place, how habits grow like trees, what an AI may suggest, how private notes, the phone and backups work, and why it is built this way. Includes a full sample brain to click through.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>{{CSS}}</style>
+</head>
+<body>
+<svg width="0" height="0" class="defs" aria-hidden="true">{{SCENES}}</svg>
+<div id="stage"><div id="sky" aria-hidden="true"></div><div id="island" hidden></div><div id="web" hidden></div></div>
+
+<main id="guide">
+<nav class="rail" aria-label="The day"></nav>
+<button class="calmbtn btn" type="button" aria-pressed="false">Hold still</button>
+
+<section class="first" id="start" data-at="6:40"><div>
+  <h1>A second brain that files, links and repairs itself</h1>
+  <p>Scroll through one day with it. The island behind these words is the real program, filled with the notes of a person we made up.</p>
+  <p class="go"><a class="btn main" href="#daily">Open the sample brain</a><a class="btn" href="#add">Begin the day</a></p>
+</div></section>
+
+<section id="add" data-at="7:10" data-name="Add"><div class="glass">
+  <h2>You add a sentence. It finds its own place.</h2>
+  <form class="try">
+    <label class="hide" for="sentence">Something to add</label>
+    <input id="sentence" type="text" maxlength="200" autocomplete="off" value="Yoga every Tuesday at 7pm">
+    <button class="btn main" type="submit">Add it</button>
+  </form>
+  <dl class="reads" aria-live="polite"></dl>
+  <p class="told" role="status"></p>
+  <p>Write the way you talk. Plain rules read what kind of thing it is, what it is about and when. The notes you already have help too: correct one, and the next one like it goes right.</p>
+  <div class="more tries"><p>Or try one of these:</p></div>
+</div></section>
+
+<section id="keep" data-at="9:00" data-name="Keep"><div class="glass">
+  <h2>What you wrote stays as you wrote it</h2>
+  <p>Everything has one of three layers, and each has its own rule.</p>
+  <ol class="layers">
+    <li><b>What you gave it</b><span>Your exact words. Never changed again.</span></li>
+    <li><b>Your notes</b><span>Filed, labelled and linked. They grow, and every change can be undone.</span></li>
+    <li><b>Overviews</b><span>Today, the mind map, this island. Made fresh each time.</span></li>
+  </ol>
+  <p>All of it is plain text in one folder on your computer. If this program were gone tomorrow, you could still read every word.</p>
+</div></section>
+
+<section id="day" data-at="11:30" data-name="Today" data-spot="todos"><div class="glass">
+  <h2>Today has a page of its own</h2>
+  <ul class="tasks"></ul>
+  <p>Tasks, habits and passing remarks live on a page that lasts one day. What you did not get to moves on to tomorrow, and after a month the page is put away.</p>
+  <p class="more">End a line with <code>#keep</code> and it becomes a note that stays.</p>
+</div></section>
+
+<section id="habits" data-at="13:20" data-name="Habits"><div class="glass">
+  <h2>You tick a habit. Its tree blossoms.</h2>
+  <div class="onehabit"></div>
+  <p>Every tree on the island is a habit. The better one sticks, the taller its tree. Miss a day and nothing dies: the record says “12 of last 14”, not zero.</p>
+  <p class="more">Press the ring and look for the tree.</p>
+</div></section>
+
+<section id="moves" data-at="16:10" data-name="Move on" data-spot="shopping"><div class="glass">
+  <h2>Life moves on, and the note moves with it</h2>
+  <ol class="moves">
+    <li><small>Weeks ago you wrote</small><span class="quote">want to explore Inkscape for the price stickers</span><em>It went to “Tools to explore”.</em></li>
+    <li><small>Today you write</small><span class="quote">started drawing the price stickers in inkscape</span><em>It is ticked there, and a plan has begun.</em></li>
+  </ol>
+  <p>Started, finished, dropped, for now: such words move what is already there instead of making a second copy. When it isn't sure which note you mean, it asks.</p>
+</div></section>
+
+<section id="links" data-at="17:45" data-name="Connect" data-web="all"><div class="glass">
+  <h2>The notes connect, and you see the whole</h2>
+  <p>Seven parts of a life around one brain. Each thread is a link between two notes, and it has a meaning: this plan serves that goal, this note supports that idea.</p>
+  <p class="more">Touch one to read it in the sample.</p>
+</div></section>
+
+<section id="ask" data-at="19:10" data-name="Ask" data-web="x-a-work"><div class="glass">
+  <h2>Ask, and your own notes answer</h2>
+  <div class="questions" role="group" aria-label="Questions"></div>
+  <div class="answer" aria-live="polite"></div>
+  <p class="more">On your computer an AI reads your notes to answer, and names the note each fact came from. The answers here were written beforehand.</p>
+</div></section>
+
+<section id="decide" data-at="21:00" data-name="Decide" data-spot="scratch"><div class="glass">
+  <h2>An AI may suggest. You decide.</h2>
+  <div class="offer"></div>
+  <p>Goals, ideas and beliefs belong to you. Changes to them wait under <b>Sync</b> until you say yes, and a check in plain code looks at each one first. AI is off until you switch it on, and all the rest works without it.</p>
+</div></section>
+
+<section id="closed" data-at="22:30" data-name="Private"><div class="glass">
+  <h2>What is private stays at home</h2>
+  <div class="veil"><div class="prose" aria-hidden="true"></div><div class="ask"><p>This note is private.</p><a class="btn main" href="#note/x-letter">Open it</a></div></div>
+  <p>Mark a note private, and the page covers it until you give your PIN. No AI on somebody else's computer ever gets it. What looks like a password, money or health is marked by itself.</p>
+  <p class="more">In the sample the PIN is <b>1234</b>. It covers the page, not the files: for those, use your computer's own disk encryption.</p>
+</div></section>
+
+<section id="pocket" data-at="23:10" data-name="Phone" data-bare><div class="glass">
+  <h2>The same brain in your pocket</h2>
+  <p>The page is also an app for an Android phone, over a private link between your own devices. No server holds your notes.</p>
+  <p>Computer off? Your open notes, today's tasks and the habits are still there, and what you add waits until it is back. Private notes are never stored on the phone.</p>
+</div><figure class="phone"><img src="{{PHONE}}" width="390" height="800" alt="The brain on a phone at night: the island on top, below it a note that waits for the computer to come back."></figure></section>
+
+<section id="mend" data-at="2:00" data-name="Repair" data-web="all"><div class="glass">
+  <h2>While you sleep, it repairs itself</h2>
+  <ul class="steps">
+    <li>You renamed a note: every link to it follows</li>
+    <li>Finished long ago: moved to the archive, never deleted</li>
+    <li>Two beliefs that disagree: both kept, and shown to you side by side</li>
+    <li>A task that keeps being put off: moved to your list, off today's page</li>
+  </ul>
+  <p>Once a day a small program, not an AI, goes through every note. What it can mend safely, it mends. The rest it shows you.</p>
+</div></section>
+
+<section id="copy" data-at="3:30" data-name="Backup"><div class="glass">
+  <h2>A locked copy, somewhere else</h2>
+  <p>If you like, it puts one locked file a day into a folder you choose: a cloud drive, or a USB stick. It opens the copy again to be sure that it works.</p>
+  <p>Only your password unlocks it, on any computer and without this program. That also means nobody can reset the password for you.</p>
+</div></section>
+
+<section id="why" class="read" data-at="6:30" data-name="Why"><div class="glass">
+  <h2>Why it is built this way</h2>
+  <p class="lead">One sentence holds it together: the machine does the bookkeeping, you do the thinking.</p>
+  <div class="reasons">
+    <article><h3>A second brain dies of upkeep</h3><p>People rarely stop because they have no more to write down. They stop because filing, linking and tidying grow with every note. So that work is the machine's.</p><p class="src"><a href="https://gist.github.com/karpathy/442a6bf555914893e9891c11519de94f">Karpathy, LLM Wiki</a></p></article>
+    <article><h3>You must be able to trust it</h3><p>A notebook can be part of your memory, if it is always at hand and you believe what it says. And an unfinished goal stops nagging once there is a plan for it.</p><p class="src"><a href="https://doi.org/10.1093/analys/58.1.7">Clark and Chalmers, 1998</a> <a href="https://doi.org/10.1037/a0024192">Masicampo and Baumeister, 2011</a></p></article>
+    <article><h3>Files outlive apps</h3><p>What should last has to be a file that you control, in a form that is easy to read. The page, the engine and any AI are visitors.</p><p class="src"><a href="https://stephango.com/file-over-app">Ango, File over app</a></p></article>
+    <article><h3>Links let it surprise you</h3><p>Luhmann treated his box of linked paper slips as a partner in conversation. Bush imagined trails between things in 1945. A drawer full of notes never answers back.</p><p class="src"><a href="https://luhmann.surge.sh/communicating-with-slip-boxes">Luhmann</a> <a href="https://www.w3.org/History/1945/vbush/vbush.shtml">Bush, 1945</a></p></article>
+    <article><h3>Fast and slow live apart</h3><p>A grocery list lives for an hour, a belief for years. Day pages pass by. Everything else is permanent, and today's hurry does not reorder it.</p><p class="src"><a href="https://jods.mitpress.mit.edu/pub/issue3-brand">Brand, Pace Layering</a></p></article>
+    <article><h3>The thinking stays yours</h3><p>In a small study, not yet peer reviewed, people who wrote with an AI showed the weakest brain connectivity. In a survey, more trust in the AI went with less critical thinking. Neither is proof. Both are reason for care.</p><p class="src"><a href="https://arxiv.org/abs/2506.08872">Kosmyna et al., 2025</a> <a href="https://doi.org/10.1145/3706598.3713778">Lee et al., 2025</a></p></article>
+    <article><h3>What you read is never an order</h3><p>A web page can hold a sentence meant for your AI. So text in notes is only ever text. The AI that files and answers has no tools and no way out.</p><p class="src"><a href="https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/">Willison, The lethal trifecta</a> <a href="https://arxiv.org/abs/2606.04329">Dash et al., 2026</a></p></article>
+    <article><h3>Habits without shame</h3><p>Until a habit feels automatic takes about two months for many, and close to a year for some. One missed day hardly matters, but a broken streak on display puts people off. So the page counts what you did.</p><p class="src"><a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC11641623/">Singh et al., 2024</a> <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC3505409/">Gardner et al., 2012</a> <a href="https://doi.org/10.1093/jcr/ucac029">Silverman and Barasch, 2023</a></p></article>
+    <article><h3>Less in view</h3><p>Saving something is not the same as knowing it, and a full desk hurts machines too. There is one short page about now. An old idea comes back now and then.</p><p class="src"><a href="https://zettelkasten.de/posts/collectors-fallacy/">The collector's fallacy</a> <a href="https://research.trychroma.com/context-rot">Chroma, Context rot</a></p></article>
+  </div>
+</div></section>
+
+<section id="get" class="read" data-at="7:30" data-name="Yours"><div class="glass">
+  <h2>Make it yours</h2>
+  <div class="cols">
+    <div><h3>What you need</h3><ul class="steps">
+      <li>A computer with Python 3.10 or newer, and best also Git</li>
+      <li>Ten minutes</li>
+      <li>Nothing else: no account, no server, no subscription</li>
+    </ul><p>Phone, AI and backups are included, and off until you switch them on.</p></div>
+    <div><h3>What it can't do</h3><ul class="plain">
+      <li>The built-in rules are good, not clever. Of 30 sentences they had never seen, they knew the kind of 19. Most others became plain notes, so nothing was lost.</li>
+      <li>So far it has run on Windows. It is written for Mac and Linux too.</li>
+      <li>The phone app is for Android. Nobody has tried it on an iPhone yet.</li>
+      <li>It is for one person, not for a team.</li>
+    </ul></div>
+  </div>
+  <p class="go"><a class="btn main repo" href="{{REPO}}">Get it on GitHub</a><a class="btn main" href="#daily">Open the sample brain</a><a class="btn" href="#start">Back to the morning</a></p>
+  <p class="more">Free and open, under the MIT licence. Everybody and everything in the sample is invented.</p>
+</div></section>
+</main>
+
+<a class="skip" href="#main-start">Skip to content</a>
+{{SHELL}}
+<div class="samplebar"><a class="btn main" href="#start"><svg class="icon" aria-hidden="true"><use href="#i-sync"/></svg>Back to the guide</a><span>A sample. Nothing you do here is kept.</span></div>
+<noscript><p class="noscript">The guide needs JavaScript, which your browser has turned off.</p></noscript>
+<script id="kit" type="application/json">{{KIT}}</script>
+<script id="data" type="application/json"></script>
+<script>{{THREE}}</script>
+<script>{{SCRIPT}}</script>
+</body>
+</html>

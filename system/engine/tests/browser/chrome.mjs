@@ -46,6 +46,7 @@ export async function open(url, { width = 1366, height = 768, dark = false } = {
       const { writeFileSync } = await import("node:fs");
       writeFileSync(file, Buffer.from((await send("Page.captureScreenshot")).result.data, "base64"));
     },
-    async close() { await send("Browser.close"); await new Promise(r => setTimeout(r, 400)); try { rmSync(dir, { recursive: true, force: true }); } catch {} },
+    async close() { await Promise.race([send("Browser.close"), new Promise(r => setTimeout(r, 1500))]); // it may be gone before it answers
+      await new Promise(r => setTimeout(r, 400)); try { rmSync(dir, { recursive: true, force: true }); } catch {} },
   };
 }

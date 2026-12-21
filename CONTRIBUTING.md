@@ -31,6 +31,19 @@ The second needs Node 22 or newer and Chrome (or `CHROME=/path/to/chrome`). Both
 
 A new check has to be able to fail: break the thing on purpose once and see it go red.
 
+## The guide
+
+The visual guide is built from `guide/`: the page's own island, web and code, on the example brain, with a stand-in for the engine
+(`helper.js`, `sorter.js`), because a web page cannot run Python.
+
+```bash
+python guide/build.py                   # writes guide/out/index.html, one file
+python guide/build.py --check           # its sorter against the engine, sentence by sentence
+node guide/check.mjs                    # clicks through the built page
+```
+
+When you change `classify.py`, `textparse.py` or `evolve.py`, run `--check`: the two must agree.
+
 ## Something is filed wrongly
 
 Add the line, with what it should have been, to `system/engine/tests/samples.yaml`, then improve

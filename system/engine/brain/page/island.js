@@ -307,7 +307,7 @@ const Island = (() => {
     for (const lamp of W.lamps) lamp.intensity = l.l * lamp.power0 * 2.6;
     const fade = (m, to) => { m.opacity += (to - m.opacity) * q; }; fade(W.stars.material, Look.time === "night" ? .9 : 0); fade(W.flies.material, L.l > .4 ? .9 : 0); W.stars.visible = W.stars.material.opacity > .01; W.flies.visible = W.flies.material.opacity > .01;
 
-    const d = new Date(); W.hours.rotation.z = -(d.getHours() % 12 + d.getMinutes() / 60) / 12 * 6.2832; W.minutes.rotation.z = -d.getMinutes() / 60 * 6.2832;
+    const d = Look.now(); W.hours.rotation.z = -(d.getHours() % 12 + d.getMinutes() / 60) / 12 * 6.2832; W.minutes.rotation.z = -d.getMinutes() / 60 * 6.2832;
     W.world.position.y = Math.sin(t * .55) * .1; W.sails.rotation.z = -t * .5; W.cloth.rotation.y = Math.sin(t * 3) * .35;
     W.bell = calm ? 0 : W.bell * Math.exp(-dt * 2.2); const b = W.bell, ring = Math.sin(t * 22); W.tower.scale.set(1 - b * .05 * ring, 1 + b * .07 * ring, 1); W.tower.rotation.z = b * .05 * Math.sin(t * 17);
     for (const s of W.spots) {

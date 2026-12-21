@@ -12,10 +12,11 @@ const Look = (() => {
     calm: kept("calm") ? kept("calm") === "yes" : reduced.matches,
     sky: ["clock", "day", "night"].includes(kept("sky")) ? kept("sky") : "clock",
     time: "", dark: false,
+    now: () => new Date(),                                // what the sky and the tower's clock follow; the guide (guide/) tells its own time
     on(f) { heard.add(f); },                              // f() after a change
     set(key, value) { me[key] = value; try { localStorage.setItem(key, key === "calm" ? (value ? "yes" : "no") : value); } catch { /* for this visit only */ } me.update(); },
     update() {
-      const was = `${me.time} ${me.calm}`, hour = new Date().getHours(), clock = hour >= 5 && hour < 11 ? "morning" : hour >= 11 && hour < 16 ? "afternoon" : hour >= 16 && hour < 20 ? "evening" : "night";
+      const was = `${me.time} ${me.calm}`, hour = me.now().getHours(), clock = hour >= 5 && hour < 11 ? "morning" : hour >= 11 && hour < 16 ? "afternoon" : hour >= 16 && hour < 20 ? "evening" : "night";
       me.time = me.sky === "day" ? (hour < 11 ? "morning" : "afternoon") : me.sky === "night" ? "night" : clock;
       me.dark = me.time === "evening" || me.time === "night";
       root.dataset.time = me.time; root.toggleAttribute("data-dark", me.dark); root.toggleAttribute("data-calm", me.calm);
