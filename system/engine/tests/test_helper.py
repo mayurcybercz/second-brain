@@ -1,5 +1,6 @@
 """Tests for the page's helper: who may come in, what it saves, and when it stops."""
 import json
+import socket
 import threading
 import time
 import unittest
@@ -48,6 +49,17 @@ class Helper(Base):
 
     def tick(self, state="done", **more):
         return self.call("click", {"id": "x", "do": "habit", "node": self.gym, "date": TODAY, "state": state, **more})
+
+    def test_a_refusal_arrives_even_while_the_page_is_still_sending(self):
+        """A connection closed on unread words breaks on Windows, and the page never hears why."""
+        own = f"127.0.0.1:{self.port}"
+        for where, size, code in (("click", 600_000, 413), ("nothing-here", 600_000, 404)):
+            with socket.create_connection(("127.0.0.1", self.port), timeout=10) as s:
+                s.sendall(f"POST /{self.key}/{where} HTTP/1.1\r\nHost: {own}\r\nOrigin: http://{own}\r\nContent-Length: {size}\r\n\r\n".encode())
+                for _ in range(6):
+                    time.sleep(0.05)
+                    s.sendall(b"x" * (size // 6))
+                self.assertIn(f" {code} ".encode(), s.recv(200))
 
     def test_only_the_page_itself_may_come_in(self):
         self.assertEqual(self.call("")[0], 200)

@@ -52,6 +52,7 @@ LOG = ("system", "state", "helper.log")
 HOST = "127.0.0.1"
 PORT = 8377
 MAX_BODY = {"click": 8_192, "add": 400_000, "change": 400_000, "decide": 1_024, "edit": 2_000_000, "ask": 4_096, "backup": 1_024, "bye": 1_024, "stop": 1_024, "phone": 1_024, "unlock": 256, "lock": 256}
+SPILL = 8_000_000           # how much of a refused message is read to its end, so that the page hears why
 TICK = 10                   # seconds between idle checks
 IDLE_TICKS = 180            # 30 minutes without a request: stop (ticks, so a sleeping laptop does not count)
 PHONE_TICKS = 4320          # with a phone connected: 12 hours after the last request
@@ -423,10 +424,17 @@ class Door(BaseHTTPRequestHandler):
             return None
         return parts[2]
 
+    def spill(self):
+        """Reads what is still under way and drops it: closing on it breaks the line on Windows, and the answer is lost."""
+        size = self.headers.get("Content-Length", "")
+        left = min(int(size), SPILL) if size.isdigit() else 0
+        while left > 0 and (got := self.rfile.read(min(left, 65_536))):
+            left -= len(got)
+        self.close_connection = True
+
     def refuse(self, unread=False):
-        if unread:                              # closing on words still under way breaks the line on Windows, and the answer is lost
-            size = self.headers.get("Content-Length", "")
-            self.rfile.read(min(int(size), 65_536) if size.isdigit() else 0)
+        if unread:
+            self.spill()
         self.close_connection = True
         self.send(404, f"Nothing here. Open your brain with: {ME} ui\n".encode(), "text/plain")
 
@@ -469,7 +477,7 @@ class Door(BaseHTTPRequestHandler):
         if where not in phone.FIELDS or self.headers.get("Origin") != "https://" + str(self.headers.get("Host")):
             return self.refuse(unread=True)
         if not size.isdigit() or int(size) > phone.FIELDS[where]:
-            self.close_connection = True
+            self.spill()
             return self.send(413, {"ok": False, "why": "too much at once"})
         body, d = self.rfile.read(int(size)), phones.device(self.headers)
         if d is None and where != "pair":
@@ -514,7 +522,7 @@ class Door(BaseHTTPRequestHandler):
             return self.refuse(unread=True)
         size = self.headers.get("Content-Length", "")
         if not size.isdigit() or int(size) > MAX_BODY[where]:
-            self.close_connection = True
+            self.spill()
             return self.send(413, {"ok": False, "why": "too much at once"})
         body = self.rfile.read(int(size))
         if where == "bye":
