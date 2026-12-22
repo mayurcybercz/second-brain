@@ -61,6 +61,8 @@ python3 -m pip install -r requirements.txt     # if it refuses: python3 -m venv 
 The last line opens the example in your browser. Click around, tick things, add something: it is a
 copy, and you can throw the folder away.
 
+Every change is tested on Windows, macOS and Linux. In daily use it has only been on Windows so far.
+
 ## Start your own
 
 ```bash
