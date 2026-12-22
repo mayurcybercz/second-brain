@@ -161,6 +161,22 @@ class Life(Base):
         self.assertFalse(t.is_alive())
         self.assertIsNone(helper.ask(s, "v"))
 
+    def test_told_to_stop_while_busy_it_stops_whoever_asks_something_after_that(self):
+        """An open page looks for news all the time. That must not keep a helper alive that was told to stop."""
+        helper.save_settings(self.brain, {"key": "k" * 30, "port": 18378})
+        busy, ready = threading.Event(), threading.Event()
+        with mock.patch.object(helper.Keeper, "tidy_up", lambda keeper: (busy.set(), ready.wait(20))):
+            t = threading.Thread(target=helper.serve, args=(lambda: self.brain, 0.05), daemon=True)
+            t.start()
+            self.assertTrue(busy.wait(10))
+            s = helper.settings(self.brain)
+            self.assertTrue(helper.ask(s, "stop", post=True))
+            self.assertTrue(helper.ask(s, "v"))         # the page, before the helper got round to stopping
+            ready.set()
+            t.join(3)
+        self.assertFalse(t.is_alive())
+        self.assertIsNone(helper.ask(s, "v"))
+
 
 if __name__ == "__main__":
     unittest.main()

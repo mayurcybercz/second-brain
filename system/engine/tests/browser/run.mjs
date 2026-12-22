@@ -1,5 +1,5 @@
 // The page and the phone, clicked through in a real Chrome, on practice brains in a temporary folder.
-//   node run.mjs            all of them, two to six at a time
+//   node run.mjs            all of them, one to six at a time
 //   node run.mjs phone pin  only these
 // Needs Node 22 or newer, Chrome (or CHROME=path) and Python. Never touches your own brain.
 import { PY } from "./chrome.mjs"; import { execFileSync, spawn } from "node:child_process"; import { mkdirSync, mkdtempSync, rmSync } from "node:fs"; import { cpus, tmpdir } from "node:os"; import { join } from "node:path";
@@ -17,11 +17,16 @@ function one(name) {
     p.on("close", () => {
       clearTimeout(late); const lines = out.split("\n"), ok = lines.filter(l => l.startsWith("ok")).length, no = lines.filter(l => l && !l.startsWith("ok") && !l.startsWith("     ")); total += ok;
       const good = ok >= count && !lines.some(l => /^(FAIL|STOPPED)/.test(l)); if (!good) bad++;
-      console.log(`${good ? "ok  " : "FAIL"} ${name.padEnd(10)} ${ok} of ${count} checks, ${Math.round((Date.now() - t) / 1000)} s${good ? "" : "\n       " + no.slice(0, 6).map(l => l.slice(0, 300)).join("\n       ")}`); done();
+      console.log(`${good ? "ok  " : "FAIL"} ${name.padEnd(10)} ${ok} of ${count} checks, ${Math.round((Date.now() - t) / 1000)} s${good ? "" : "\n       " + no.slice(0, 6).map(l => l.slice(0, 300)).join("\n       ")}`);
+      if (!good && process.env.GITHUB_ACTIONS) console.log(`::error title=${name}, ${ok} of ${count}::${no.slice(0, 6).map(l => l.slice(0, 300)).join("\n").replaceAll("%", "%25").replaceAll("\n", "%0A") || "stopped without a word"}`);      // shown on the run's page, also to people who are not signed in
+      done();
     });
   });
 }
-const queue = [...list]; await Promise.all(Array.from({ length: cpus().length < 6 ? 2 : Math.max(3, Math.min(6, cpus().length >> 2)) }).map(async () => { while (queue.length) await one(queue.shift()); }));
+// Without a graphics card the island is drawn by the processor, and one browser takes about two threads for it: two of them starve a small
+// computer, and clicks then arrive half a minute late. AT_ONCE=1 node run.mjs: one at a time, whatever the computer
+const AT_ONCE = +process.env.AT_ONCE || (cpus().length < 6 ? 1 : Math.max(3, Math.min(6, cpus().length >> 2)));
+const queue = [...list]; await Promise.all(Array.from({ length: AT_ONCE }).map(async () => { while (queue.length) await one(queue.shift()); }));
 console.log(bad ? `${bad} of ${list.length} need a look. Their brains and pictures: ${home}` : `all ${total} checks are fine`);
 if (!bad) try { rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch { /* something still holds a file; it is only a temporary folder */ }
 process.exit(bad ? 1 : 0);

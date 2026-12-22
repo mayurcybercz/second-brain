@@ -539,7 +539,7 @@ class Door(BaseHTTPRequestHandler):
             return self.send(200, {"ok": True})
         if where == "stop":
             self.send(200, {"ok": True})
-            self.server.limit = 0
+            self.server.over = True             # not by its limit: the next request sets that anew
             self.server.wake.set()
             return None
 
@@ -569,7 +569,7 @@ class Server(ThreadingHTTPServer):
     def __init__(self, where, key, keeper):
         super().__init__(where, Door)
         self.key, self.keeper, self.phones = key, keeper, phone.Phones(keeper.make_brain)
-        self.idle, self.limit = 0, IDLE_TICKS
+        self.idle, self.limit, self.over = 0, IDLE_TICKS, False
         self.wake = threading.Event()
 
     def server_bind(self):
@@ -619,10 +619,10 @@ def serve(make_brain, tick: float = TICK):
     threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.2}, daemon=True).start()
     threading.Thread(target=server.lead_here, daemon=True).start()
     try:
-        while server.limit and server.idle <= server.limit:
+        while not server.over and server.idle <= server.limit:
             clicked = server.wake.wait(tick)
             server.wake.clear()
-            if clicked and server.limit:
+            if clicked and not server.over:
                 while server.wake.wait(0.6):        # several clicks in a row: one rebuild
                     server.wake.clear()
             else:

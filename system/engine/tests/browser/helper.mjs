@@ -49,7 +49,7 @@ try {
   // the helper goes away and comes back at the same address
   py("print(helper.stop(b))");
   await b.run(`$('.mark[aria-label*="Meditate"]').click(); await line`); await wait(100);
-  ok("no helper: the tick is taken back and it says why", await b.run(pressed("Meditate")) === "false" && (await b.run(`$('.toast').textContent`)).includes("Not saved"));
+  ok("no helper: the tick is taken back and it says why", await b.run(pressed("Meditate")) === "false" && /Not saved/.test(await b.run(`$('.toast:not(.offline)')?.textContent`)), await b.run(`[...document.querySelectorAll('.toast')].map(t=>t.textContent).join(' | ')`));
   ok("and a notice stays", await until(`!!$('.offline')`, 14000));
   const again = py("print(helper.start(b))"); ok("same address again, so a bookmark works", again === url, again);
   ok("the page recovers by itself", await until(`!$('.offline')`));
