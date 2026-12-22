@@ -17,6 +17,23 @@ its own labels, and moves along when life does.
 
 Everything in these pictures is invented. You can walk around in that same example brain in two minutes.
 
+## The idea, and where it comes from
+
+People have tried to keep a second memory for centuries: John Locke with an index for his notebook (1685), Vannevar Bush with a
+desk that joins things by trails (1945), Niklas Luhmann with some 90,000 linked paper slips, David Allen with a system you
+can trust (2001), Tiago Forte with the book that made the name *second brain* widely known (2022). Most of these ask a lot of
+upkeep, and upkeep is where people give up. So here one sentence holds everything together: **the machine does the bookkeeping,
+you do the thinking.**
+
+- **You must be able to trust it.** Your words stay as you typed them, nothing is deleted, every change can be undone.
+- **Files outlive apps.** Everything is plain text that you can still read when this program is gone.
+- **Links let it surprise you.** A drawer full of notes never answers back; connected notes do.
+- **Fast and slow live apart.** Today's page passes by. What you believe does not get reordered by it.
+- **An AI proposes, you decide.** Goals, plans, ideas and beliefs change only when you say yes.
+
+The whole reasoning is in [PHILOSOPHY.md](PHILOSOPHY.md). The history, the studies behind it and what they warn about are in
+[docs/RESEARCH.md](docs/RESEARCH.md), each with its source.
+
 ## Try it
 
 You need [Python](https://www.python.org/downloads/) 3.10 or newer, and best also [Git](https://git-scm.com/downloads).
@@ -177,6 +194,7 @@ the update did, git shows you both.
 ## How it works, and why
 
 - [PHILOSOPHY.md](PHILOSOPHY.md): the ideas behind it, with sources
+- [docs/RESEARCH.md](docs/RESEARCH.md): where it comes from, who was first, and what the research says
 - [ARCHITECTURE.md](ARCHITECTURE.md): how it exists, updates and repairs itself
 - [CONSTITUTION.md](CONSTITUTION.md): the rules everyone follows, the engine and any AI included
 - [DESIGN.md](DESIGN.md): how the page looks, and why
@@ -220,4 +238,4 @@ new kind of note needs a folder and a charter, and no code.
 
 ## Licence
 
-[MIT](LICENSE). The 3D island is drawn with [three.js](https://threejs.org), also MIT.
+[MIT](LICENSE). The 3D island is drawn with [three.js](https://threejs.org), also MIT ([NOTICE](NOTICE)).

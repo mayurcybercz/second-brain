@@ -1,7 +1,8 @@
 # Philosophy: why it is built this way
 
 One sentence holds the rest together: **the machine does the bookkeeping, you do the
-thinking.** Everything below follows from taking both halves seriously.
+thinking.** Everything below follows from taking both halves seriously. Who had these ideas first, and what the
+research says, is told in [docs/RESEARCH.md](docs/RESEARCH.md).
 
 ## 1. A second brain dies of upkeep, not of too few ideas
 

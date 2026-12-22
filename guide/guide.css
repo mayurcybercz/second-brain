@@ -16,9 +16,9 @@
 #guide .go{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
 #guide .first{min-height:100vh}
 #guide .first>div{width:min(540px,100%);padding:0;color:var(--onsky)}
-#guide .first p{max-width:27em}
+#guide .first p:not(.go){max-width:27em}
 #guide .first .btn:not(.main){background:var(--glass);color:var(--ink)}
-#guide a.repo[href=""]{display:none}
+#guide a.repo:is([href=""],[href^="/"]){display:none}
 #guide .glass a:not(.btn){text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 
 /* the hours at the side, and the button that stops all movement */
@@ -73,10 +73,20 @@
 /* the two parts to read */
 #guide .read{min-height:100vh;padding-right:clamp(16px,12vw,190px)}
 #guide .read>div{width:min(1120px,100%);padding:clamp(22px,3.4vw,46px);background:var(--thick)}
-#guide .lead{font-size:clamp(18px,1.7vw,21px);max-width:44ch}
+#guide .lead{font-size:clamp(18px,1.7vw,21px);max-width:50ch;text-wrap:pretty}
 .reasons{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr));gap:26px 38px;margin-top:28px}
 .reasons article{border-top:2px solid var(--ink);padding-top:13px}#guide .reasons p{margin-top:8px;font-size:16px;line-height:1.5}
 #guide .reasons .src{display:flex;flex-wrap:wrap;gap:2px 14px;font-size:14px;color:var(--soft)}
+/* 05:30, a trail through the years. It is drawn as you scroll, where the browser can; elsewhere it is simply there */
+.trail{list-style:none;margin-top:26px!important;position:relative}.trail::before{content:"";position:absolute;left:93px;top:12px;bottom:14px;width:2px;background:var(--green);transform-origin:top}
+.trail li{position:relative;display:grid;grid-template-columns:74px minmax(0,1fr) minmax(0,250px);gap:4px 40px;padding:0 0 22px}.trail li::before{content:"";position:absolute;left:87px;top:7px;width:14px;height:14px;border-radius:50%;background:var(--bg);border:3px solid var(--green);box-sizing:border-box}
+.trail b{font:700 21px/1.25 var(--head);font-feature-settings:"lnum"!important}#guide .trail p{margin-top:4px;font-size:16px;line-height:1.5}#guide .trail .here{margin:0;font-weight:600;line-height:1.35}.trail .here small{display:block;margin-bottom:3px;font-weight:400;font-size:13.5px;color:var(--soft)}
+#guide .began{max-width:62ch;margin-top:6px}
+@supports (animation-timeline:view()){@media (prefers-reduced-motion:no-preference){
+  .trail{view-timeline:--trail}.trail::before{animation:trail linear both;animation-timeline:--trail;animation-range:entry 10% contain 70%}
+  .trail li::before{animation:stop linear both;animation-timeline:view();animation-range:entry 60% cover 34%}
+}}
+@keyframes trail{from{transform:scaleY(0)}}@keyframes stop{from{scale:.2;opacity:0}}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:24px 48px;margin-top:22px}
 
 /* the sample, with the way back */
@@ -104,4 +114,5 @@
   #guide #pocket{flex-direction:column;align-items:center;justify-content:flex-end;padding-top:90px}#guide .phone{padding:7px;border-radius:32px}.phone img{height:min(52vh,460px);border-radius:26px}
   .samplebar span{display:none}.samplebar{padding:6px;left:auto;right:12px;translate:none}
 }
+@media (max-width:700px){.trail::before{left:6px}.trail li{grid-template-columns:minmax(0,1fr);padding-left:32px}.trail li::before{left:0}#guide .trail .here{margin-top:6px}}
 @media (max-width:420px){.try{flex-direction:column}.try input{flex:none}.offer .two{grid-template-columns:1fr}}
