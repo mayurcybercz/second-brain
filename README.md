@@ -4,6 +4,9 @@ A place for everything your head should not have to hold: ideas, plans, goals, h
 research, beliefs, the films you want to see. You write it down once. It finds its own place, gets
 its own labels, and moves along when life does.
 
+**[See it first: a guided day with a second brain](https://claude.ai/artifact/AST1BknTpeKeoaG6a3DZJ1)**, from morning to night in your
+browser, with a sample brain to click around in. Nothing to install.
+
 ![Daily life: an island with a place for each list, beside today's tasks and habits](docs/daily-life.png)
 
 - **Your notes are plain text files** in a folder you own. No account, no server, no database.
