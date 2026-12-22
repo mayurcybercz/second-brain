@@ -1,6 +1,6 @@
 // Minimal driver: a separate headless Chrome with its own throwaway profile. usage: import { open } from "./cdp.mjs"
 import { spawn } from "node:child_process";
-import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -11,13 +11,13 @@ const MORE = (process.env.CHROME_ARGS || "").split(" ").filter(Boolean);        
 
 export async function open(url, { width = 1366, height = 768, dark = false } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "cdp-"));
-  const port = 9300 + Math.floor(Math.random() * 600);
-  const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${port}`,
+  const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", "--remote-debugging-port=0",
     `--user-data-dir=${dir}`, "--no-first-run", "--use-mock-keychain", "--password-store=basic", ...MORE, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
   let target;
   for (let i = 0; i < 200 && !target; i++) {
     await new Promise(r => setTimeout(r, 150));
-    try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === "page"); } catch {}
+    try { const port = readFileSync(join(dir, "DevToolsActivePort"), "utf8").split("\n")[0];      // Chrome takes a free one: two at once never share it
+      target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === "page"); } catch {}
   }
   const ws = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise(r => ws.onopen = r);

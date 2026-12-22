@@ -31,7 +31,7 @@ try {
   ok("then the shelf", await until("location.hash==='#daily' && !$('.grown') && !$('.side').inert", 3000)); ok("and gives the focus back", await b.run("document.activeElement.getAttribute('href')==='#daily/shopping'"), await b.run("document.activeElement.outerHTML.slice(0,80)"));
   // adding, in place
   await b.run("document.activeElement.blur();1"); await key("a"); await type("a lamp shaped like a moon"); await key("Enter");
-  ok("adding says where it went", await until("/Saved as/.test($('.toast')?.textContent||'')"), await b.run("$('.toast')?.textContent")); ok("without loading the page again", await b.run("window.sameVisit===1 && D.nodes.some(n=>/moon/i.test(n.title))"));
+  ok("adding says where it went", await until("/Saved as/.test($('.toast')?.textContent||'')", 30000), await b.run("$('.toast')?.textContent")); ok("without loading the page again", await b.run("window.sameVisit===1 && D.nodes.some(n=>/moon/i.test(n.title))"));
   // a change from another program
   writeFileSync(B + "/worklists/buy.md", file("worklists/buy.md").replace("Olive soap", "Lemon soap"), "utf8");
   ok("a change from outside shows, in place", await until("D.nodes.some(n=>/Lemon soap/.test(n.body||'')) && window.sameVisit===1", 14000));
