@@ -22,7 +22,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 sys.path.insert(0, str(ROOT / "system" / "engine"))
-from brain import classify, days, derive, edits, evolve, example, privacy, proposals, scenes, textparse, ui  # noqa: E402
+from brain import classify, days, derive, edits, evolve, example, homes, privacy, proposals, scenes, textparse, ui  # noqa: E402
 from brain.cli import cycle  # noqa: E402
 from brain.config import Brain  # noqa: E402
 from brain.graph import STOP  # noqa: E402
@@ -78,10 +78,9 @@ def kit(brain, spare: Path) -> dict:
     live = [n for n in vault.live() if not n.archived]
     kept = {n["id"] for n in model["nodes"]}
     rules = load_yaml(read(brain.path("system", "classify", "rules.yaml")))
-    lists = {}
-    for w in live:
-        if w.type == "worklist" and w.status == "active":
-            lists.setdefault(tax.resolve(w.fm.get("category")) or "unsorted", w.id)
+    todo = days.default_worklist(vault, brain.clock.now())
+    lists = {c: homes.list_for(vault, "", c, todo.title, tax).id for c in tax.live()}
+    shop = homes.list_for(vault, "buy it", None, todo.title, tax).id
     area = lambda cid: next((page.covered.get(c) or (tax.categories.get(c) or {}).get("area") for c in _up(tax, cid)
                              if page.covered.get(c) or (tax.categories.get(c) or {}).get("area")), None)
     charter = {n.type: vault.charter(n) for n in live}
@@ -94,12 +93,14 @@ def kit(brain, spare: Path) -> dict:
                      **{"is_" + k: plain_rx(v) for k, v in textparse.KIND_PREFIX.items()}},
         "categories": {c: {"name": tax.name(c), "parent": tax.parent(c), "area": area(c), "words": sorted(clf._kw[c])} for c in clf._kw},
         "collections": {k: {"title": c["title"], "words": c["words"],
-                            "node": next((n.id for n in live if n.type == "collection" and (n.fm.get("kind") == k or n.title.lower() == c["title"].lower())), None)}
+                            "node": getattr(homes.collection_for(vault, k, c), "id", None)}
                         for k, c in rules["collections"].items()},
         "cat": {n.id: tax.resolve(n.fm.get("category")) for n in live if n.id in kept and tax.resolve(n.fm.get("category"))},
         "listwords": {n.id: sorted(set((rules["collections"].get(n.fm.get("kind")) or {}).get("words") or []) | ({"reading", "finished"} if n.fm.get("kind") == "books" else set()))
                       for n in live if n.type == "collection"},
-        "lists": lists, "todo": days.default_worklist(vault, brain.clock.now()).id,
+        "lists": {c: i for c, i in lists.items() if i != todo.id}, "todo": todo.id,
+        "homes": {"idle": sorted(homes.IDLE), "types": sorted(homes.HOMES), "shop": shop if shop != todo.id else None, "named": plain_rx(homes.NAMED),
+                  "buying": plain_rx(homes.BUYING), "shopping": plain_rx(homes.SHOPPING), "later": plain_rx(homes.LATER)},
         "boards": {t: c.board for t, c in charter.items()},
         "statuses": {t: c.statuses for t, c in charter.items() if t not in ("day", "area")}, "first": {t: c.initial_status for t, c in charter.items()},
         "ended": {t: [s for s in c.statuses if c.is_terminal(s)] for t, c in charter.items()},
@@ -147,20 +148,35 @@ def assemble(data: dict, repo: str) -> str:
     return out
 
 
+# sentences for what is there already (homes.py)
+THERE = ["add lemons to my groceries", "Add oat milk to my shopping", "put the red teapot on the spring fair checklist", "- [ ] Buy a kettle", "I need to buy new pencils",
+         "add a lamp to the garden", "movie: Paterson", "add salt to the water", "todo: add string to my to-dos", "Add Lisbon to places to go", "note: add it to my list", "save the lentil soup in recipes"]
+
+
 def check(brain, data) -> int:
     """The same sentences, sorted by the engine and by sorter.js."""
-    texts = [s["text"] for f in ("samples.yaml", "heldout.yaml") for s in load_yaml(read(ROOT / "system" / "engine" / "tests" / f))["samples"]]
+    texts = [s["text"] for f in ("samples.yaml", "heldout.yaml") for s in load_yaml(read(ROOT / "system" / "engine" / "tests" / f))["samples"]] + THERE
     vault = Vault(brain)
     clf = classify.HeuristicClassifier(vault)
     ours = [clf.classify(t) for t in texts]
-    script = "const { Sorter } = require(process.argv[1]), { kit, texts } = JSON.parse(require('fs').readFileSync(0, 'utf8')); const notes = kit.model.nodes.map(n => ({ ...n, cat: kit.cat[n.id] })); const s = Sorter(kit, () => notes); console.log(JSON.stringify(texts.map(t => s.read(t))));"
+    kinds = load_yaml(read(brain.path("system", "classify", "rules.yaml")))["collections"]
+    todo = days.default_worklist(vault, brain.clock.now())
+
+    def home(t, c):
+        told = homes.named(vault, t)
+        if told:
+            return [told[0], told[1].id]
+        n = homes.list_for(vault, c.text, c.category, todo.title, clf.tax) if c.kind == "task" else \
+            homes.collection_for(vault, c.collection, kinds[c.collection]) if c.kind == "collection_item" and c.collection in kinds else None
+        return [None, n and n.id]
+    script = "const { Sorter } = require(process.argv[1]), { kit, texts } = JSON.parse(require('fs').readFileSync(0, 'utf8')); const notes = kit.model.nodes.map(n => ({ ...n, cat: kit.cat[n.id] })); const s = Sorter(kit, () => notes); console.log(JSON.stringify(texts.map(t => { const c = s.read(t), to = s.named(t); return { ...c, home: to ? [to.what, to.node.id] : [null, c.kind === 'task' ? s.list(c) : c.kind === 'collection_item' ? (kit.collections[c.list] || {}).node || null : null] }; })));"
     r = subprocess.run(["node", "-e", script, str(HERE / "sorter.js")], input=json.dumps({"kit": data, "texts": texts}), capture_output=True, text=True, encoding="utf-8")
     if r.returncode:
         raise SystemExit(r.stderr)
     theirs, bad = json.loads(r.stdout), 0
     for t, a, b in zip(texts, ours, theirs):
-        x = (a.kind, a.category, a.title, a.due and a.due.isoformat(), a.when, a.recurrence, a.per_week, a.cue)
-        y = (b["kind"], b["cat"], b["title"], b.get("due"), b.get("when"), b.get("repeats"), b.get("perWeek"), b.get("cue"))
+        x = (a.kind, a.category, a.title, a.due and a.due.isoformat(), a.when, a.recurrence, a.per_week, a.cue, home(t, a))
+        y = (b["kind"], b["cat"], b["title"], b.get("due"), b.get("when"), b.get("repeats"), b.get("perWeek"), b.get("cue"), b["home"])
         if x != y:
             bad += 1
             print(f"differs: {t[:70]!r}\n   engine {x}\n   guide  {y}")

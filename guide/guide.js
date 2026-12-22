@@ -52,13 +52,13 @@ const Guide = (() => {
 
   /* ---- 07:10: a sentence finds its place */
   const KIND = { task: "a task", schedule: "a fixed time", habit: "a habit", goal: "a goal", plan: "a plan", idea: "an idea", philosophy: "a principle", research: "a question", collection_item: "something for a list", interest: "an interest", source: "a page to keep", note: "a note", log: "a remark about today" };
-  const TRY = ["Film: Paterson, says Leo", "why does bread crack on one side?", "started the glaze diary with photos", "skipped the walk, rain"];
+  const TRY = ["Film: Paterson, says Leo", "why does bread crack on one side?", "started the glaze diary with photos", "skipped the walk, rain", "add milk to my groceries"];
   const day = s => new Date(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8, 10)).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" }), DAY = { mon: "Monday", tue: "Tuesday", wed: "Wednesday", thu: "Thursday", fri: "Friday", sat: "Saturday", sun: "Sunday" };
   const when = c => c.repeats ? c.repeats.replace(/every week on ((?:\w{3},?)+)/, (_, d) => "every " + d.split(",").map(x => DAY[x]).join(" and ")).replace(" at ", ", ") : c.perWeek ? `${c.perWeek} times a week` : c.when ? day(c.when) + (c.when[10] ? ", " + c.when.slice(11) : "") : c.due ? "by " + day(c.due) : "";
   const input = $("#sentence"), reads = $(".reads"), told = $(".told");
   function understood() {
-    const c = input.value.trim() ? H.sorter.read(input.value) : null;
-    reads.replaceChildren(...(c ? [["What it is", KIND[c.kind]], ["About", c.cat ? H.about(c.cat) : "not sure yet"], ["When", when(c)]] : []).filter(([, v]) => v).map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v))));
+    const c = input.value.trim() ? H.sorter.read(input.value) : null, home = c && H.sorter.named(input.value);
+    reads.replaceChildren(...(home ? [["What it is", KIND[{ worklist: "task", collection: "collection_item" }[home.node.type] || "note"]], ["Goes to", home.node.title]] : c ? [["What it is", KIND[c.kind]], ["About", c.cat ? H.about(c.cat) : "not sure yet"], ["When", when(c)]] : []).filter(([, v]) => v).map(([k, v]) => h("div", null, h("dt", null, k), h("dd", null, v))));
   }
   function add(e) {
     e.preventDefault(); const text = input.value.trim(); if (!text) return input.focus();

@@ -55,6 +55,14 @@ try {
   await b.run(`q.blur();1`); await key("a"); await type("a lamp by the window"); await key("Enter");
   ok("saved at once", await until(`/Saved. Finding its place/.test($('.toast')?.textContent||'')`), await b.run(`$('.toast')?.textContent`)); 
   ok("then says where it went", await until(`/Saved as an idea/.test($('.toast')?.textContent||'')`), await b.run(`$('.toast')?.textContent`));
+  // into a note that is there already, and out again
+  await key("a"); await type("a light breeze dries paint"); await key("Enter");
+  const own = `[...document.querySelectorAll('.toast button')].find(x=>x.textContent==='Make it its own note')`;
+  ok("it goes into the note about it, and says which", await until(`/Added to “.+”/.test($('.toast')?.textContent||'') && !!${own}`), await b.run(`$('.toast')?.textContent`));
+  ok("the words are in there", await b.run(`D.nodes.filter(n=>/a light breeze dries paint/.test(n.body)).length===1 && !D.nodes.some(n=>/light breeze/.test(n.title))`)); await b.shot(H + "/q8.png");
+  await b.run(`${own}.click()`);
+  ok("one click makes it a note of its own", await until(`D.nodes.some(n=>n.type==='idea' && n.title==='a light breeze dries paint') && /note of its own/.test($('.toast')?.textContent||'')`), await b.run(`$('.toast')?.textContent`));
+  ok("and takes it out of the other one", await b.run(`D.nodes.filter(n=>/light breeze/.test(n.title+' '+n.body)).length===1`), await b.run(`JSON.stringify(D.nodes.filter(n=>/light breeze/.test(n.title+' '+n.body)).map(n=>[n.title,n.body]))`));
   await key("a"); await type("the marigold thing"); await key("Enter");
   ok("private: says so, with a way back", await until(`/Marked private/.test($('.toast')?.textContent||'') && [...document.querySelectorAll('.toast button')].some(x=>x.textContent==='Not private')`), await b.run(`$('.toast')?.textContent`));
   ok("it is blurred", await b.run(`D.nodes.find(n=>/marigold/.test(n.title)).sens===true`)); await b.shot(H + "/q5.png");

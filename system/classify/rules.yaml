@@ -69,16 +69,17 @@ rules:
   - {kind: note, weight: 1.5, pattern: '^[a-z][\w'' -]{1,45}? (is|are|costs?|weighs?|lives?|works?|owes?|opens?|closes?|takes?|needs?|uses?|belongs?)\b(?!.*\?)'}   # a plain statement of fact
   - {kind: note, weight: 2, pattern: '\b(number|phone|address|code|serial|plate|size|group|account|model)\b.*\d|\d{5,}'}
 
-# Kinds of collection, recognized by these words, and the list each goes to.
+# Kinds of collection, recognized by these words, and the list each goes to: one of yours whose name says
+# one of `names` ("Watchlist", "Board games"), else one called `title`.
 collections:
-  books:   {title: Books to read,   words: [book, books, read, reading, novel, author]}
-  movies:  {title: Movies to watch, words: [movie, movies, film, films, watch, cinema]}
-  shows:   {title: Shows to watch,  words: [series, show, shows, season, episode, netflix, anime]}
-  music:   {title: Music,           words: [album, albums, song, songs, music, listen, artist, band]}
-  podcasts: {title: Podcasts,       words: [podcast, podcasts, episode]}
-  recipes: {title: Recipes,         words: [recipe, recipes, ingredients, cook, bake, tbsp, tsp, simmer]}
-  quotes:  {title: Quotes,          words: [quote, quotes, said]}
-  places:  {title: Places to go,    words: [restaurant, cafe, place, places, visit, travel, trek, beach]}
-  games:   {title: Games,           words: [game, games, play, gaming]}
-  tools:   {title: Tools to explore, words: [app, apps, tool, tools, software, extension, plugin, plugins, mcp, library, framework, sdk, api, cli, model, models]}
-  explore: {title: Things to explore, words: [explore, exploring, check out]}
+  books:   {title: Books to read,   names: [book, books, reading], words: [book, books, read, reading, novel, author]}
+  movies:  {title: Movies to watch, names: [movie, movies, film, films, watchlist], words: [movie, movies, film, films, watch, cinema]}
+  shows:   {title: Shows to watch,  names: [series, show, shows, anime, watchlist], words: [series, show, shows, season, episode, netflix, anime]}
+  music:   {title: Music,           names: [music, songs, playlist], words: [album, albums, song, songs, music, listen, artist, band]}
+  podcasts: {title: Podcasts,       names: [podcasts], words: [podcast, podcasts, episode]}
+  recipes: {title: Recipes,         names: [recipe, recipes, cooking], words: [recipe, recipes, ingredients, cook, bake, tbsp, tsp, simmer]}
+  quotes:  {title: Quotes,          names: [quote, quotes], words: [quote, quotes, said]}
+  places:  {title: Places to go,    names: [places, travel, restaurants, cafes], words: [restaurant, cafe, place, places, visit, travel, trek, beach]}
+  games:   {title: Games,           names: [game, games, gaming], words: [game, games, play, gaming]}
+  tools:   {title: Tools to explore, names: [tool, tools, apps], words: [app, apps, tool, tools, software, extension, plugin, plugins, mcp, library, framework, sdk, api, cli, model, models]}
+  explore: {title: Things to explore, names: [explore], words: [explore, exploring, check out]}

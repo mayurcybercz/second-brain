@@ -22,17 +22,19 @@ from collections import Counter
 from pathlib import PurePosixPath
 
 from . import days
-from . import ai, privacy
-from .classify import KIND_TYPE, LABEL_STOP, Classification, Corpus, get_classifier, tokens
+from . import ai, homes, privacy
+from .classify import EXPLICIT, KIND_TYPE, LABEL_STOP, Classification, Corpus, get_classifier, tokens
 from .lint import INJECTION_RX
 from .model import Node, parse_markdown
 from .proposals import new_proposal, pending_proposals
 from .taxonomy import UNSORTED, Taxonomy, stem
 from .util import iso, new_id, parse_dt, slugify, text_hash
+from .textparse import LABEL_PREFIX, clean_title, strip_label
 from .worklist import append_item
 
 ROOT_DOCS = {"README.md", "PHILOSOPHY.md", "ARCHITECTURE.md", "CONSTITUTION.md", "DESIGN.md", "CONTRIBUTING.md", "AGENTS.md", "CLAUDE.md"}
 ACTOR = "organizer"
+ALREADY = "(it was there already)"
 
 
 class Organizer:
@@ -148,14 +150,19 @@ class Organizer:
                 if checked:
                     placed.extend(checked)
                     continue
-                verdict = evolver.consider(cls, cap)
+                told = None if archival else homes.named(self.vault, cls.text)     # "add milk to my groceries"
+                if told:
+                    cls.text, cls.home, cls.under = told[0], told[1].id, None
+                    cls.title = clean_title(told[0]) or told[0]
+                    cls.kind = "task" if told[1].type == "worklist" else "collection_item" if told[1].type == "collection" else "note"
+                verdict = None if told else evolver.consider(cls, cap)
                 if verdict and verdict[0] == "applied":
                     placed.append(verdict[1][0])
                     continue
                 if verdict and verdict[0] == "ask" and verdict[2] in ("done", "dropped", "paused") \
                         and cls.kind in ("task", "collection_item", "log"):
                     cls.kind = "note"  # a report that something finished is not a new to-do or list entry
-                if cls.confidence < min_conf and cls.kind not in ("task", "log"):
+                if cls.confidence < min_conf and cls.kind not in ("task", "log") and not told:
                     # unsure: today's temporary page (or the notes shelf), never a guess. Passing
                     # remarks are short; a long unsure capture is more likely reference material.
                     short = len(cls.text.strip()) <= int(self.cfg.get("unsure_log_max_chars", 200))
@@ -165,18 +172,27 @@ class Organizer:
                         cls.kind = to
                 if cls.kind == "log" and not can_log:
                     cls.kind = "note"
-                day_task = cls.kind == "task" and cls.due == self.now.date() and can_log
+                day_task = cls.kind == "task" and cls.due == self.now.date() and can_log and not told
+                label = LABEL_PREFIX.match(cls.text)
+                home = told[1] if told else None if archival or day_task else homes.allowed(self.vault, cls, bool(
+                    label and EXPLICIT.get(re.sub(r"[\s:\-–]+$", "", label.group(0)).strip().lower()) not in (None, "note")))
+                cls.home = home.id if home else None
+                if home:
+                    cls.new_category = None         # a line in a note needs no category of its own
+                else:
+                    cls.under = None
                 if cls.kind == "log":
                     category, tags = UNSORTED, []   # temporary material never grows the taxonomy
                 else:
                     if day_task:
                         cls.new_category = None
                     category = self.category_for(cls)
-                    tags = [] if day_task else \
+                    tags = [] if day_task or home else \
                         [t for t in (self.tax.add_tag(t, ACTOR, self.now) for t in cls.tags) if t]
+                before = len(self.rec(cap.id).get("put") or [])
                 nid, where = self.place(cls, category, tags, cap)
                 placed.append(nid)
-                if verdict and verdict[0] == "link" and nid in self.vault.by_id and verdict[1].node.id != nid:
+                if verdict and verdict[0] == "link" and not home and nid in self.vault.by_id and verdict[1].node.id != nid:
                     node = self.vault.by_id[nid]
                     if node.type not in ("worklist", "collection"):
                         node.fm.setdefault("links", []).append({"rel": "related", "to": verdict[1].node.id})
@@ -187,6 +203,16 @@ class Organizer:
                 entry = {"capture": cap.id, "node": nid, "kind": cls.kind, "title": cls.title, "where": where,
                          "category": category, "tags": tags, "confidence": cls.confidence, "backend": cls.backend,
                          "unsure": "demoted_from" in cls.scores, "private": cls.private}
+                if home and home.type not in ("worklist", "collection"):
+                    entry["into"] = cls.under or ""
+                    entry["words"] = cls.text.strip().split("\n")[0]
+                    put = self.rec(cap.id).get("put") or []
+                    if not told and len(put) > before:
+                        entry["line"] = put[-1]["line"]         # one click takes it out again
+                elif cls.under:
+                    entry["into"] = cls.under
+                if where.endswith(ALREADY):
+                    entry["already"] = True
                 self.report["filed"].append(entry)
                 self.log("filed", nid, f"{cls.kind} '{cls.title}' → {where} [{category}]",
                          kind=cls.kind, title=cls.title, where=where, category=category, tags=tags,
@@ -338,8 +364,10 @@ class Organizer:
     def place(self, cls: Classification, category: str, tags: list[str], cap) -> tuple[str, str]:
         if cls.kind == "log":
             return self.append_log(cls, cap)
+        if cls.home and self.vault.by_id[cls.home].type not in ("worklist", "collection"):
+            return self.append_to_note(cls, category, tags, cap)
         if cls.kind == "task":
-            if cls.due == self.now.date() and days.enabled(self.brain):
+            if cls.due == self.now.date() and days.enabled(self.brain) and not cls.home:
                 return self.append_day_task(cls, category)
             return self.append_task(cls, category)
         if cls.kind == "collection_item":
@@ -436,14 +464,11 @@ class Organizer:
         return aid if aid in self.vault.by_id else None
 
     def append_task(self, cls, category) -> tuple[str, str]:
-        target = None
-        for w in self.vault.live():
-            if w.type == "worklist" and w.status == "active" and not w.archived and category != UNSORTED \
-                    and self.tax.resolve(w.fm.get("category")) == category:
-                target = w
-                break
-        if target is None:
-            target = days.default_worklist(self.vault, self.now)
+        target = self.vault.by_id.get(cls.home or "") or \
+            homes.list_for(self.vault, cls.text, category, str(self.cfg.get("default_worklist", "To do")), self.tax) or \
+            days.default_worklist(self.vault, self.now)
+        if homes.has(target, cls.title) and not cls.due:
+            return target.id, f"{target.path} {ALREADY}"
         line = f"- [ ] {cls.title}"
         if cls.due:
             line += f" due:{cls.due.isoformat()}"
@@ -453,17 +478,63 @@ class Organizer:
         if category and category != UNSORTED:
             line += f" #{category}"
         target.set_body(append_item(target.body, line))
+        cls.under = None
         self.vault.save(target)
         self.guard(target, cls, line)
         return target.id, f"{target.path} (task)"
+
+    def append_to_note(self, cls, category, tags, cap) -> tuple[str, str]:
+        """The owner's words as one more line of a note that is there already."""
+        target = self.vault.by_id[cls.home]
+        text = homes.bare(strip_label(homes.bare(cls.text))) or cls.text.strip()
+        if homes.has(target, text):
+            return target.id, f"{target.path} {ALREADY}"
+        line, cls.under = homes.add(target, text, cls.under)
+        target.set("updated", iso(self.now))
+        self.vault.save(target)
+        for l in () if cls.private is None or privacy.closed(self.vault, target) else target.body.split("\n"):
+            if l == line or l.strip() and l.strip() in text:
+                self.guard(target, cls, l)
+        self.rec(cap.id).setdefault("put", []).append(
+            {"node": target.id, "line": line, "text": text, "kind": cls.kind, "title": cls.title, "category": category,
+             "tags": cls.tags[:4], "horizon": cls.horizon})
+        return target.id, f"{target.path} (added{f' under {cls.under}' if cls.under else ''})"
+
+    def set_apart(self, cap_id: str, home_id: str, line: str) -> Node:
+        """The owner wants words that went into an existing note as a note of their own after all."""
+        put = self.rec(cap_id).get("put") or []
+        p = next((p for p in put if p["line"] == line and p["node"] == home_id), None)
+        cap, home = self.vault.by_id.get(cap_id), self.vault.by_id.get(p["node"]) if p else None
+        if p is None or cap is None or home is None:
+            raise ValueError("that is not in a note any more")
+        here = next((l for l in home.body.split("\n") if privacy.TAG_RX.sub("", l) == line), line)     # marked private meanwhile
+        if not homes.take_out(home, here):
+            raise ValueError(f"the line in “{home.title}” has changed since, so it stays there")
+        self.vault.save(home)
+        tags = [t for t in (self.tax.add_tag(t, ACTOR, self.now) for t in p["tags"]) if t]
+        ntype = KIND_TYPE.get(p["kind"], "note")
+        node = self._new(ntype if ntype not in ("collection", "worklist") else "note", p["title"],
+                         {"horizon": p.get("horizon") or "year"} if ntype == "goal" else {}, f"\n# {p['title']}\n\n{p['text']}\n",
+                         p["category"], tags, [{"rel": "derived_from", "to": cap_id}])
+        if here != line or privacy.closed(self.vault, home):
+            privacy.keep(self.vault, node)
+        put.remove(p)
+        cap.set("processed_into", [node.id if x == home.id and not any(q["node"] == home.id for q in put) else x
+                                   for x in cap.fm.get("processed_into") or []])
+        self.vault.save(cap)
+        self.tax.save()
+        self.vault.save_registry()
+        self.log("set_apart", node.id, f"'{p['title']}' taken out of {home.title}: a note of its own")
+        return node
 
     def append_to_collection(self, cls, category, tags, cap) -> tuple[str, str]:
         kinds = getattr(self.classifier(), "collections", None) or \
             getattr(getattr(self.classifier(), "fallback", None), "collections", {}) or {}
         key = cls.collection or "notes"
         spec = kinds.get(key) or {"title": key.replace("-", " ").capitalize()}
-        target = next((n for n in self.vault.live() if n.type == "collection" and not n.archived
-                       and (n.fm.get("kind") == key or n.title.lower() == spec["title"].lower())), None)
+        target = self.vault.by_id.get(cls.home or "") or homes.collection_for(self.vault, key, spec)
+        if target is not None and target.type == "worklist":
+            return self.append_task(cls, category)
         if target is None:
             target = self._new("collection", spec["title"], {"kind": key}, f"\n# {spec['title']}\n\n",
                                category if category != UNSORTED else None, [])
@@ -478,10 +549,15 @@ class Organizer:
             line = f"- [ ] [[{note.path.with_suffix('')}|{cls.title}]]"
         else:
             line = f"- [ ] {cls.title}"
-        if line.lower() not in target.body.lower():
+        if homes.has(target, line):
+            return target.id, f"{target.path} {ALREADY}"
+        if any(homes.LIST_LINE.match(l) or homes.HEADING.match(l) for l in target.body.split("\n")):
+            line, cls.under = homes.add(target, line[6:], cls.under)        # a list of the owner's own keeps its form
+        else:
             target.set_body(target.body.rstrip("\n") + "\n" + line + "\n")
-            self.vault.save(target)
-            self.guard(target, cls, line)
+            cls.under = None
+        self.vault.save(target)
+        self.guard(target, cls, line)
         return target.id, f"{target.path} (list item)"
 
     # ------------------------------------------------------------ 3. learning

@@ -30,7 +30,7 @@ NAME = "events.jsonl"
 ACTOR = "you"
 MAX_TEXT = 500
 STATES = ("done", "skipped", "open")
-FIELDS = ("id", "at", "do", "node", "date", "state", "text")
+FIELDS = ("id", "at", "do", "node", "date", "state", "text", "cap")
 
 
 def path(brain):
@@ -83,7 +83,7 @@ def consume(vault, journal) -> dict:
 
 # ---------------------------------------------------------------- one click
 def _apply(vault, journal, ev: dict) -> tuple[str, str]:
-    todo = {"habit": _habit, "add": _add, "tick": _tick, "open": _open, "focus": _focus}.get(ev.get("do"))
+    todo = {"habit": _habit, "add": _add, "tick": _tick, "open": _open, "focus": _focus, "own": _own}.get(ev.get("do"))
     if not todo:
         raise ValueError(f"unknown click {ev.get('do')!r}")
     return todo(vault, journal, ev)
@@ -160,6 +160,13 @@ def _add(vault, journal, ev):
     days.add_line(page, "Today", f"- [ ] {text}")
     vault.save(page)
     return f"added '{text}' for {d.isoformat()}", page.id
+
+
+def _own(vault, journal, ev):
+    """Words that were put into an existing note become a note of their own after all."""
+    from .organize import Organizer
+    node = Organizer(vault, journal).set_apart(str(ev.get("cap") or ""), str(ev.get("node") or ""), str(ev.get("text") or ""))
+    return f"“{node.title}” is a note of its own now", node.id
 
 
 def _open(vault, journal, ev):

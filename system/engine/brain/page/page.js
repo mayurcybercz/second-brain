@@ -1002,7 +1002,8 @@ function tell(list) {
   const shut = e => e.currentTarget.closest(".toast").remove();
   say(list.map(x => h("span", { class: "told" }, x.say, x.node && node.has(x.node) && !node.get(x.node).arch && h("a", { href: "#note/" + x.node, onclick: shut }, "Open it"),
     x.node && x.private != null && h("button", { type: "button", onclick: e => { shut(e); unlock(x.node, x.private && bare(x.private)); } }, "Not private"),
-    x.undo && h("button", { type: "button", onclick: async e => { shut(e); const r = await send("change", { undo: x.undo }); const told = [{ say: r.ok ? r.did + "." : "Not undone: " + r.why + "." }]; r.ok && !midway() ? again({ told }) : tell(told); } }, "Undo"))), list.some(x => x.undo) ? 14000 : 0);
+    x.own && h("button", { type: "button", onclick: async e => { shut(e); if (await click({ do: "own", node: x.node, ...x.own })) again({ told: [{ say: "It is a note of its own now." }] }); } }, "Make it its own note"),
+    x.undo && h("button", { type: "button", onclick: async e => { shut(e); const r = await send("change", { undo: x.undo }); const told = [{ say: r.ok ? r.did + "." : "Not undone: " + r.why + "." }]; r.ok && !midway() ? again({ told }) : tell(told); } }, "Undo"))), list.some(x => x.undo || x.own) ? 14000 : 0);
 }
 
 /* ---------------------------------------------------------------- search */

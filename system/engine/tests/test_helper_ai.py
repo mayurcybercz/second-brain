@@ -3,6 +3,7 @@ import json
 import threading
 import time
 import unittest
+from unittest import mock
 
 from test_ai import AiBase
 import test_helper
@@ -138,6 +139,32 @@ class Slow(SlowBase):
         self.assertFalse(privacy.waiting(Vault(self.brain)))
         self.assertTrue(Vault(self.brain).by_id[told["node"]].fm["sensitive"])
         self.assertEqual(self.to_claude, [])
+
+    def test_related_notes_are_linked_in_a_quiet_moment(self):
+        for i in range(10):
+            (self.root / "notes" / f"r{i}.md").write_text(
+                f"---\nid: r{i}\ntype: note\ntitle: Subject {i}\nstatus: active\ncreated: 2026-12-0{1 + i % 9}\n---\n\nWords {i}\n", encoding="utf-8")
+        def near(brain, found):                         # 0 and 1 are about the same thing, everything else is not
+            subjects = {}
+            for f in found:
+                subjects.setdefault("r0" if f["node"] == "r1" else f["node"], len(subjects))
+            at = {}
+            for f in found:
+                v = [0.0] * (len(subjects) + 1)
+                v[subjects["r0" if f["node"] == "r1" else f["node"]]] = v[-1] = 1.0
+                at[f["key"]] = v
+            return at
+        def related():
+            return sorted((n.id, l["to"]) for n in Vault(self.brain).live() for l in n.links
+                          if l["rel"] == "related" and n.id.startswith("r"))
+        with mock.patch.object(helper.asking, "index", lambda brain, found, *a: near(brain, found)):
+            self.keeper.catch_up()
+            first = related()
+            self.assertIn(first, ([("r0", "r1")], [("r1", "r0")]))
+            self.keeper.read_at = None
+            self.keeper.catch_up()                      # nothing is linked twice
+        self.assertEqual(related(), first)
+        self.assertTrue(self.keeper.uncommitted)
 
     def test_with_ai_off_nothing_is_asked(self):
         cfg = self.root / "system/config.yaml"

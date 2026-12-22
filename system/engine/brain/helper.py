@@ -40,7 +40,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from socketserver import TCPServer
 
-from . import ai, ask as asking, backup, change, clicks, days, derive, edits, phone, privacy, proposals, ui
+from . import ai, ask as asking, backup, change, clicks, days, derive, edits, homes, phone, privacy, proposals, ui
 from .journal import Journal, commit
 from .lint import lint
 from .lock import writing
@@ -317,7 +317,12 @@ class Keeper:
                 return
             found = asking.passages(vault)
         self.read_at = (sig, now)
-        asking.index(brain, found)
+        at = asking.index(brain, found)
+        near = homes.close(vault, found, at) if at else []      # which notes are about the same thing
+        if near:
+            with self.lock, writing(brain):
+                if homes.kin(Vault(brain), near, Journal(brain)):
+                    self.uncommitted += 1
         if not todo:
             return
         verdicts = dict(zip(todo, privacy.screen(brain, list(todo.values()))))

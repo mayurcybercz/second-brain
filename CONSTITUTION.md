@@ -2,8 +2,9 @@
 
 The rules of this second brain. They bind every actor: you, any AI agent, and
 the engine. The engine enforces what it can mechanically; agents follow the
-rest. Version 7 (Article 8: the owner's phone may keep what is private, locked with the PIN). It is yours: change an article when you disagree with it, and bump the
-version so that agents notice.
+rest. Version 8 (Article 11: what is there already comes first; version 7, Article 8:
+the owner's phone may keep what is private, locked with the PIN). It is yours: change
+an article when you disagree with it, and bump the version so that agents notice.
 
 ## Article 1. Purpose
 
@@ -110,6 +111,10 @@ separately, so any automated change can be undone with `git revert`.
 1. **Anything added finds its place.** Every capture is filed automatically:
    its kind decides the compartment, its category says what it is about, its
    tags label it. Lists are split into items. Nothing waits for manual triage.
+   **What is there already comes first:** when a list or note about exactly
+   that is there, the words go in as one more line of it, whoever owns it,
+   and the owner can make them a note of their own with one click. Nothing
+   that is there is reworded, moved or removed.
 2. **Your words move verbatim.** Filing copies the capture's text unchanged;
    the classifier, whether built in or an AI, only chooses labels and places
    and never writes content. That is why filing may create nodes in any

@@ -22,7 +22,7 @@ const Phone = (() => {
     return r;
   }
   /* what touches a private note goes straight to the computer. Without the computer it waits here too, but locked */
-  const hot = x => x.do === "open" || (/^(tick|add)$/.test(x.do) && x.node && node.has(x.node) && node.get(x.node).sens);
+  const hot = x => x.do === "open" || x.do === "own" || (/^(tick|add)$/.test(x.do) && x.node && node.has(x.node) && node.get(x.node).sens);
   async function send(where, what) {
     if (where === "add" || (where === "click" && !hot(what))) {
       const id = what.id || newId(), at = new Date().toISOString(), x = { id, where, what: { ...what, id, at: what.at || at }, at };

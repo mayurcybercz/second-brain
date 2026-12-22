@@ -14,9 +14,10 @@ Offline and free. For every capture it:
    and by what similar notes use. No fit → `unsorted`, and recurring unsorted
    themes found new categories on the next organize pass.
 5. **Picks tags**: known tags first, then distinctive words and names.
-6. **Places it**: a new node in the kind's compartment, a `- [ ]` line in a
-   worklist (tagged `#category`), or a `- [ ]` entry in a matching collection
-   (Books to read, Tools to explore… created when first needed). Tasks for
+6. **Places it**, first of all where there is a place for it already (ARCHITECTURE,
+   section 4): a `- [ ]` line in a worklist (tagged `#category`), a line in a matching
+   collection (Books to read, Tools to explore… created when first needed), or a new
+   node in the kind's compartment. Tasks for
    today and log entries ("met…", "felt…") go to today's temporary page instead
    (`days/`) and never add tags or categories. Anything it is unsure about is
    kept permanently in `notes/` and listed in `derived/filed.md` for a quick
@@ -73,14 +74,18 @@ classifier:
   command: "<a program that reads a prompt on stdin and prints JSON>"
 ```
 
-The program receives a prompt listing the kinds, your categories and tags,
-today's date, and the items (as data). It must print JSON:
+The program receives a prompt listing the kinds, your categories and tags, the lists and
+notes that are there (numbered, without the private ones), today's date, and the items (as data). It must print JSON:
 
 ```json
 {"items": [{"kind": "task", "title": "Renew passport", "category": "admin",
             "new_category": null, "tags": ["passport"], "due": "2027-01-03",
-            "when": null, "recurrence": null, "confidence": 0.9}]}
+            "when": null, "recurrence": null, "confidence": 0.9,
+            "home": 4, "under": null}]}
 ```
+
+`home` is the number of a list or note it belongs in as one more line, `under` a section of it;
+null makes something new. The engine checks whether it may go there (`homes.py`).
 
 Every field is validated. Anything missing or invalid (an unknown kind, a
 malformed tag, a recurrence the engine cannot read) falls back to the

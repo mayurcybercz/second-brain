@@ -1,6 +1,7 @@
 # Architecture: how this brain exists, updates and repairs itself
 
-Version 0.8.1 (0.8 was the first public one; new since then: private notes on the phone without the computer, locked, section 9). Everything here works with plain files and a
+Version 0.10 (0.8 was the first public one. 0.9: what is there already comes first, section 4. 0.10: private notes on the
+phone without the computer, locked, section 9). Everything here works with plain files and a
 terminal, with any AI or none: the built-in rules are always there underneath. The
 visual page is one more view of those files, never a second place they live. Why it is
 built this way: [PHILOSOPHY.md](PHILOSOPHY.md). "The owner" is you, the person whose
@@ -210,8 +211,8 @@ along. Details and the AI plug-in contract: [system/classify/README.md](system/c
                                        │                            (tick, start a plan, pause, finish)
                                        ├─ unclear ─▶ file as new + one-click question
                                        ▼ no
-                              kind · category · tags ─▶ place it ─▶ mark the capture processed
-                                                     (node, worklist line, collection entry)
+                              kind · category · tags ─▶ is there a home for it? ─▶ place it ─▶ mark the capture processed
+                                                     (a line in a list or note that is there, else a new node)
 
  every organize pass: learn from corrections ─▶ label unlabelled nodes ─▶ heal the taxonomy
                       (locks + feedback log)                              (grow, promote, merge,
@@ -225,6 +226,28 @@ Three labels per item:
 | kind | what is it? | its compartment folder and `type:` | fixed; new compartments are proposed |
 | category | what is it about? | `category: fitness/running` (tree in `system/taxonomy.yaml`) | the engine, and you |
 | tags | free labels | `tags: [...]`; tasks carry `#category` inline | the engine, and you |
+
+**What is there already comes first** (`homes.py`). Nothing new is made while there is a place for it:
+
+| How a home is found | Example |
+| --- | --- |
+| the owner says it | "add milk to my groceries" → *milk*, on that list |
+| the AI that files sees the names, sections and a few lines of every list and note, and may name one | "Turn the fern once a week" → *Houseplants*, under its heading |
+| names and kinds, also without an AI | "To do" is the same list as "My to-dos"; things to buy go on the list for shopping, films on the watchlist (`names` in `rules.yaml`) |
+
+- A home takes in the owner's own words, unchanged, written like the lines around them: bullets, numbers or tick
+  boxes, under the section named, or under "Newly added" when the note has sections and none was named.
+- `homes.TAKES` says what may go where: a task only onto a list, never into a plain note, where it would be lost. "idea: ...",
+  text longer than 300 characters, and anything the AI is less than 60% sure of get a note of their own.
+- Claude is shown no private note, not even its name. The small AI on this computer names homes too freely, so its choice
+  counts only if that note is also among the three closest by meaning (`second_look`).
+- The page says where it went. *Make it its own note* takes the words out again (`organize.set_apart`).
+- What stands there already, not ticked off, is not added twice.
+
+**Related notes** find each other by meaning (`homes.close`, `homes.kin`), with the index that questions use, on this computer:
+what all notes have in common is taken off, and pairs that are still at least 0.28 alike get a `related` link, at most three
+per note. The text is never touched, private notes are left out, and a pair is linked once: a link the owner removes stays
+away. The helper does this in a quiet moment after something changed. It needs Ollama; without it, nothing is linked this way.
 
 Taxonomy healing, every organize pass:
 
@@ -623,6 +646,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | `classify.py` | Decides what a piece of text is, what it is about, and how to label it. |
 | `taxonomy.py` | The living taxonomy: a category tree (what things are about) and a tag vocabulary (free labels), stored in system/taxonomy.yaml. |
 | `organize.py` | Self-organization: everything you add finds its place and labels itself. |
+| `homes.py` | What is there already comes first: finds the list or note something belongs in, and links related notes. |
 | `evolve.py` | Captures that move existing things along. |
 | `edits.py` | The owner adds to the brain, or edits a note, from the visual page. |
 | `change.py` | The owner corrects or removes something by saying so in the Add box. |

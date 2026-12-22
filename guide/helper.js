@@ -51,14 +51,23 @@ const Helper = kit => {
     if (type === "habit") M.day.habits.push({ id, title: c.title, dots: [...Array(35).fill("none"), "pending"], at: (/(\d\d:\d\d)$/.exec(c.repeats || "") || ["", ""])[1], due: true, week: c.perWeek || 0, state: "open", sum: "No record yet", star: false, focus: false, tip: "Early days: tick it on today's page.", run: [0, 1].map(k => ({ now: k, best: k, unit: c.perWeek ? "week" : "day" })) });
     return n;
   }
+  const already = (n, title) => ({ say: `“${title}” is in “${n.title}” already`, node: n.id });
+  function into({ what, title, node: { id } }) {            // "add milk to my groceries"
+    const n = node(id), list = n.type === "worklist" || n.type === "collection"; if (sorter.there(n, list ? title : what)) return already(n, title);
+    if (list) { addLine(n, title); return { say: `Added to “${n.title}”`, node: n.id }; }
+    const parts = /^#{2,6} /m.test(n.body), has = /^## Newly added$/m.test(n.body);
+    n.body = n.body.trimEnd() + (parts && !has ? "\n\n## Newly added\n\n- " : /^[-*•] .*$/.test(n.body.trimEnd().split("\n").at(-1)) ? "\n- " : "\n\n- ") + what; changed(n.id);
+    return { say: `Added to “${n.title}”${parts ? ", under “Newly added”" : ""}`, node: n.id };
+  }
   function place(c) {                                       // → { say, node }, in the words of the real one (edits.told)
     if (c.kind === "log") { log(c.text); return { say: "Added to today's log", node: M.day.page }; }
     if (c.kind === "task" && c.due === today()) { M.day.tasks.push({ text: c.title, raw: c.title, id: M.day.page, tick: true }); return { say: "Added to today's tasks", node: M.day.page }; }
     let n;
-    if (c.kind === "task") addLine(n = node(kit.lists[c.cat]) || node(kit.todo), c.title + (c.due ? " due:" + c.due : ""));
+    if (c.kind === "task") { n = node(sorter.list(c)) || node(kit.todo); if (!c.due && sorter.there(n, c.title)) return already(n, c.title); addLine(n, c.title + (c.due ? " due:" + c.due : "")); }
     else if (c.kind === "collection_item") {
       const spec = kit.collections[c.list] || { title: "Things to remember" }; n = node(spec.node) || M.nodes.find(x => x.type === "collection" && x.title === spec.title);
       if (!n) { n = newNote({ kind: "collection_item", title: spec.title, text: "", cat: c.cat }, { shelf: "shopping" }); n.body = ""; }
+      if (sorter.there(n, c.title)) return already(n, c.title);
       addLine(n, c.title);
     }
     if (n) return { say: `Added to “${n.title}”`, node: n.id };
@@ -86,7 +95,7 @@ const Helper = kit => {
     const L = text.trim().split("\n"), item = l => /^\s*(?:[-*•]\s+(?:\[[ xX]\]\s+)?|\d+[.)]\s+|\[[ xX]\]\s+)(.+)$/.exec(l), list = L.map(item).filter(Boolean).map(m => m[1].trim());
     return (list.length < 2 ? [text.trim()] : list).map(t => {
       const x = sorter.ticked(t, M.day.habits); if (x) { const real = M.day.habits.find(a => a.id === x.habit.id); mark(real, today(), x.state); if (x.state === "done" && t.split(/\s+/).length > 3) log(t); return { say: `${real.title}: ${x.state} today`, node: null }; }
-      return news(t) || place(sorter.read(t));
+      const home = sorter.named(t); return home ? into(home) : news(t) || place(sorter.read(t));
     });
   }
 

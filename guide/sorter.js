@@ -1,4 +1,4 @@
-/* The engine's built-in rules for finding a place, carried over from classify.py, textparse.py, evolve.py and days.py so that
+/* The engine's built-in rules for finding a place, carried over from classify.py, textparse.py, homes.py, evolve.py and days.py so that
    they run in a browser. The rules, words and lists themselves are not repeated here: build.py takes them from the engine, and
    `python guide/build.py --check` compares what the two say about the same sentences. */
 const Sorter = (kit, notes) => {                           // notes(): the notes there are now, [{ id, title, type, status, tags, body, cat }]
@@ -189,6 +189,22 @@ const Sorter = (kit, notes) => {                           // notes(): the notes
     }).filter(Boolean).sort((a, b) => b[0] - a[0]);
     return !all.length || all[1] && all[1][0] === all[0][0] ? null : { habit: all[0][1], state: skipped ? "skipped" : "done" };
   }
-  return { read, news, ticked, bareLine, iso };
+
+  /* ---- what is there already comes first: "add milk to my groceries", a thing to buy, a film */
+  const H = kit.homes, IDLE = new Set(H.idle), bare = s => s.trimEnd().replace(/^\s*(?:[-*•]\s+)?(?:\[[ xX]\]\s*)?(?:(?:to[ -]?do|task|reminder|note|fyi|info)\s*:\s*)?/i, "");
+  const says = s => new Set((s.toLowerCase().replace(/\bto[\s-]*dos?\b/g, "todo").replace(/\bwatch[\s-]+list\b/g, "watchlist").match(/[\p{L}\p{N}]+/gu) || []).filter(w => !IDLE.has(w)).map(stem));
+  function named(text) {                                    // → { what, node }, if exactly one note goes by that name
+    const m = text.trim().includes("\n") ? null : rx(H.named).exec(bare(text)), want = m ? says(m[2]) : new Set(); if (!want.size) return null;
+    const shop = s => rx(H.shopping).test(s) && !rx(H.later).test(s), list = n => n.type === "worklist" || n.type === "collection";
+    const every = notes().filter(n => H.types.includes(n.type) && !n.arch && !(kit.ended[n.type] || []).includes(n.status)).map(n => [n, says(n.title)]), all = own => [...want].every(w => own.has(w));
+    let fit = every.filter(([, own]) => own.size === want.size && all(own));
+    if (!fit.length && shop(m[2])) fit = every.filter(([n]) => n.type === "worklist" && shop(n.title));
+    if (!fit.length) fit = every.filter(([, own]) => all(own));
+    if ((m[3] || "").trim().toLowerCase() === "list" && fit.length !== 1) { fit = fit.filter(([n]) => list(n)); if (!fit.length) fit = every.filter(([n, own]) => list(n) && [...want].some(w => own.has(w))); }
+    return fit.length === 1 ? { what: m[1].trim(), title: name(m[1].trim(), []) || m[1].trim(), node: fit[0][0] } : null;
+  }
+  const list = c => H.shop && rx(H.buying).test(bare(c.text)) ? H.shop : kit.lists[c.cat] || kit.todo;      // the list for a task
+  const there = (n, text) => { const plain = s => s.toLowerCase().replace(/\s+/g, " ").replace(/^[ .!]+|[ .!]+$/g, ""); return n.body.split("\n").some(l => { const m = /^\s*(?:[-*•]|\d+[.)])\s+(\[[ xX>-]\]\s+)?(.*)$/.exec(l); return m && !/[xX>-]/.test(m[1] || "") && plain(bareLine(m[2])) === plain(text); }); };
+  return { read, news, ticked, named, list, there, bareLine, iso };
 };
 if (typeof module === "object") module.exports = { Sorter };

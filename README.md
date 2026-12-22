@@ -97,6 +97,10 @@ On the page press `A`, or in a terminal:
 ./brain add "skipped gym, late meeting"                          # notes the skip, with your reason
 ```
 
+What belongs in a list or note you already have goes in there: a film on your watchlist, "add milk to my groceries" on that
+list. With an AI, a tip about ferns goes into your note about houseplants too; the page says so, and *Make it its own note*
+takes it out again.
+
 *Started*, *finished*, *dropped* and *for now* move the thing that is already there, instead of making a
 second one. Too vague to be sure? It is filed as new, and you are asked with one click.
 

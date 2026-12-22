@@ -512,7 +512,13 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
             return {"v": keeper.fresh(), "code": keeper.code}
         kind, _, nid = where.partition("/")
         if kind == "filed" and nid:
-            return keeper.filed(nid)
+            r = keeper.filed(nid)
+            if far:                             # where it went may be a private note: not even its name goes over
+                hidden = keeper.peek(lambda v: {t["node"] for t in r["told"] if t.get("node") in v.by_id and is_shut(v, v.by_id[t["node"]], far)
+                                                and v.by_id[t["node"]].type != "day"})
+                r = {**r, "told": [{"say": "Added to a private note", "node": None} if t.get("node") in hidden and not t.get("private")
+                                   and t["say"].startswith(("Added", "“")) else t for t in r["told"]]}
+            return r
         if kind == "note" and nid:              # for the editor
             guard(keeper.peek(lambda v: needs(v, nid, far)))
             return keeper.load(nid)
@@ -542,7 +548,7 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
             do, nid = ev.get("do"), str(ev.get("node") or "")
             if do == "open":                    # “not private” would open it for good
                 guard(keeper.peek(lambda v: needs(v, nid, far)) or (nid if far else None))
-            elif do == "tick" and nid:          # adding needs no PIN: it shows nothing
+            elif do in ("tick", "own") and nid:          # adding needs no PIN: it shows nothing
                 guard(keeper.peek(lambda v: nid if nid in v.by_id and is_shut(v, v.by_id[nid], far) else None))
             if far:
                 keeper.fresh()                  # it may have waited since yesterday: the new day comes first

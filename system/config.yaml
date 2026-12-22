@@ -44,7 +44,7 @@ classifier:
   archival_channels: [import, day page]   # captures from these channels never go to the day log
   check_below: 0.5       # filings less certain than this are listed for a quick check
   max_tags: 4
-  default_worklist: To do
+  default_worklist: To do      # for tasks that fit no other list; a list of yours by another name ("My to-dos") counts
 
 # The two AIs (system/engine/brain/ai.py). Claude works through your own Claude plan
 # and never gets anything private; the one on this computer (Ollama) may read everything.

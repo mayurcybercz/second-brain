@@ -18,7 +18,7 @@ from dataclasses import dataclass
 from datetime import date, datetime, time
 from pathlib import PurePosixPath
 
-from . import privacy
+from . import homes, privacy
 from .model import Node
 from .schedule import RecurrenceError, occurrences, parse_rule
 from .util import iso, new_id, parse_date, parse_dt, text_hash
@@ -366,11 +366,10 @@ def open_today(vault, journal) -> bool:
 
 
 def default_worklist(vault, now: datetime) -> Node:
-    """The worklist undated tasks go to (`classifier.default_worklist`, 'To do')."""
+    """The worklist undated tasks go to: `classifier.default_worklist`, or the owner's own by another name ('My to-dos')."""
     brain = vault.brain
     name = (brain.config.get("classifier") or {}).get("default_worklist", "To do")
-    found = next((w for w in vault.live() if w.type == "worklist" and not w.archived
-                  and w.title.lower() == name.lower()), None)
+    found = homes.default_list(vault, name)
     if found:
         return found
     ch = brain.by_type["worklist"]

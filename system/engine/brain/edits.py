@@ -82,8 +82,10 @@ def told(vault, report, area_title) -> list[dict]:
             continue
         if n.type == "day":
             say = "Added to today's tasks" if e["kind"] == "task" else "Added to today's log"
-        elif n.type in ("worklist", "collection") and e["kind"] in ("task", "collection_item"):
-            say = f"Added to “{n.title}”"
+        elif e.get("already"):
+            say = f"“{e['title']}” is in “{n.title}” already"
+        elif n.type in ("worklist", "collection") and e["kind"] in ("task", "collection_item") or "into" in e:
+            say = f"Added to “{n.title}”" + (f", under “{e['into']}”" if e.get("into") else "")
         else:
             kind = KIND.get(n.type, n.type)
             where = area_title(n)
@@ -91,9 +93,11 @@ def told(vault, report, area_title) -> list[dict]:
             if e["confidence"] < 0.5:
                 say += ". I wasn't sure, so have a look"
         rec = {"say": say, "node": n.id}
+        if e.get("line"):
+            rec["own"] = {"cap": e["capture"], "text": e["line"]}
         if e.get("private"):
             rec["say"] += f". Marked private, because it looks like {e['private']}"
-            rec["private"] = "" if privacy.truthy(n.fm.get("sensitive")) else e["title"]
+            rec["private"] = "" if privacy.truthy(n.fm.get("sensitive")) else e.get("words") or e["title"]
         out.append(rec)
     for e in report.get("evolved", []):
         out.append({"say": f"Updated “{e['about']}”: {e['did']}", "node": None})
