@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import re
 from datetime import timedelta
+from difflib import SequenceMatcher
 from pathlib import PurePosixPath
 
 from . import clicks, days, organize, privacy
@@ -139,6 +140,36 @@ def load(page, nid) -> dict:
 def version(n) -> str:
     """What an edit started from. If the note is another one by the time it is saved, nothing is overwritten."""
     return text_hash(n.body + n.title)
+
+
+def merge(base: str, mine: str, theirs: str) -> str | None:
+    """Both changes to one text, line by line; `base` is what they started from. None: both changed the same place.
+    Empty lines don't count as a change; they stay as `theirs` has them."""
+    def split(text):
+        out, gap = [], 0
+        for line in str(text).rstrip().split("\n"):
+            if line.strip():
+                out.append((gap, line.rstrip()))
+            gap = 0 if line.strip() else gap + 1
+        return out
+    b, m, t = split(base), split(mine), split(theirs)
+    words = lambda part: [line for _, line in part]
+    same = lambda x: {i + k: j + k for i, j, n in SequenceMatcher(None, words(b), words(x), autojunk=False).get_matching_blocks() for k in range(n)}
+    in_m, in_t = same(m), same(t)
+    out, at, am, ax = [], 0, 0, 0
+    for i in [*(i for i in range(len(b)) if i in in_m and i in in_t), len(b)]:         # the lines nobody changed, and what lies between them
+        jm, jt = in_m.get(i, len(m)), in_t.get(i, len(t))
+        old, new_m, new_t = b[at:i], m[am:jm], t[ax:jt]
+        if words(new_m) == words(old) or words(new_m) == words(new_t):
+            out += new_t
+        elif words(new_t) == words(old):
+            out += new_m
+        else:
+            return None
+        if i < len(b):
+            out.append(t[jt])
+        at, am, ax = i + 1, jm + 1, jt + 1
+    return "\n".join("\n" * gap + line for gap, line in out).strip("\n")
 
 
 def edit(page, journal, ev: dict) -> str:

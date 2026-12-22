@@ -5,7 +5,7 @@
 import { PY } from "./chrome.mjs"; import { execFileSync, spawn } from "node:child_process"; import { mkdirSync, mkdtempSync, rmSync } from "node:fs"; import { cpus, tmpdir } from "node:os"; import { join } from "node:path";
 const D = import.meta.dirname, home = mkdtempSync(join(tmpdir(), "brain-checks-")).replaceAll("\\", "/"), env = { ...process.env, BRAIN_CHECKS: home, PYTHONIOENCODING: "utf-8" }; mkdirSync(home + "/see");
 // name: [what it needs after the brain's name, how many checks it has]. "demo": the practice brain has to be there first
-const ALL = { page: [1, 34], change: [0, 33], sync: [2, 18], connect: [2, 9], phone: [2, 38], offline: [2, 29], pin: [2, 25], habit: [2, 13], "map PC": [2, 5], "map phone": [2, 5], ask: ["demo", 34], edit: ["demo", 21], helper: ["demo", 22] };
+const ALL = { page: [1, 34], change: [0, 33], sync: [2, 18], connect: [2, 10], phone: [2, 38], offline: [2, 29], private: [2, 39], first: [2, 13], pin: [2, 25], habit: [2, 13], "map PC": [2, 5], "map phone": [2, 5], ask: ["demo", 34], edit: ["demo", 21], helper: ["demo", 22] };
 const only = process.argv.slice(2), list = Object.keys(ALL).filter(n => !only.length || only.includes(n.split(" ")[0])); let port = 8900, bad = 0, total = 0;
 function one(name) {
   const [script, more] = name.split(" "), [needs, count] = ALL[name], brain = "b-" + name.replace(" ", "-"), t = Date.now();

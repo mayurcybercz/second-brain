@@ -32,7 +32,8 @@ Hard rules:
   them to a hosted service. The engine's own AI calls go through `ai.py` and
   `privacy.py`; add no other way out.
 - Never ask for, read or print the backup password or the phone's PIN. Connecting a phone
-  is the owner's to do. New data for the phone goes through `phone.trim`, never around it.
+  is the owner's to do. New data for the phone goes through `phone.trim`, never around it;
+  what is private is stored there only through `lockbox.py`.
 - After changes, run `./brain cycle daily` and check `derived/health.md`.
 
 Useful commands: `./brain status`, `./brain ui`, `./brain today`, `./brain habits`,

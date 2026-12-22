@@ -141,6 +141,25 @@ class ThroughTheHelper(_Helper):
         self.assertIn("Leg day on Friday.", self.call("")[1])
 
 
+class Merge(unittest.TestCase):
+    PAGE = "## Habits\n\n- [ ] walk\n- [ ] read\n\n## Today\n\n- [ ] milk\n\n## Log\n\n## Notes"
+
+    def test_changes_in_different_places_both_stay(self):
+        mine = self.PAGE.replace("## Log\n", "## Log\n- 21:00 good day\n").replace("\n\n", "\n")           # the editor may drop empty lines
+        theirs = self.PAGE.replace("[ ] walk", "[x] walk").replace("- [ ] milk", "- [x] milk\n- [ ] bread")
+        both = edits.merge(self.PAGE, mine, theirs)
+        self.assertEqual(both.replace("\n\n", "\n"), theirs.replace("## Log\n", "## Log\n- 21:00 good day\n").replace("\n\n", "\n"))
+        self.assertIn("\n\n## Today\n\n", both)
+        self.assertEqual(edits.merge(self.PAGE, self.PAGE, theirs), theirs)
+        self.assertEqual(edits.merge(self.PAGE, theirs, theirs), theirs)
+        self.assertEqual(edits.merge("", "one", ""), "one")
+
+    def test_the_same_place_is_for_the_owner_to_decide(self):
+        self.assertIsNone(edits.merge(self.PAGE, self.PAGE.replace("milk", "tea"), self.PAGE.replace("milk", "rice")))
+        self.assertIsNone(edits.merge(self.PAGE, self.PAGE.replace("- [ ] milk\n", ""), self.PAGE.replace("milk", "rice")))
+        self.assertIsNone(edits.merge("", "one", "two"))
+
+
 for _name in [n for n in dir(_Helper) if n.startswith("test_")]:
     setattr(ThroughTheHelper, _name, None)
 del _Helper

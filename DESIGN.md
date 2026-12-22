@@ -5,7 +5,7 @@ How `derived/brain.html` looks and behaves, and why, so that later changes keep 
 The code is in `system/engine/brain/`: `ui.py` (data),
 `scenes.py` (drawings and their colours), `page/` (markup, styles, behaviour):
 `stage.js` (light and the one loop), `island.js`, `web.js`, `page.js`, `pin.js`, `three.min.js`,
-and on the phone `phone.js`, `waiting.js`, `sw.js`. What each does: ARCHITECTURE, section 12.
+and on the phone `phone.js`, `waiting.js`, `lockbox.js`, `sw.js`. What each does: ARCHITECTURE, section 12.
 
 ## The idea
 
@@ -117,6 +117,8 @@ The same page, the same sky and pictures; only the places of things change.
 - **Out of reach** is said in one yellow line on top that stays while you scroll: which copy
   this is and how many things wait. What waits is listed on Daily life and can be taken back,
   with undo. A changed note says in its own header that the change waits.
+- **Private notes without the computer** look and behave as with it: a lock, *Show it*, the keypad. What
+  waits is named, never quoted; in Sync *Show both* comes before the two versions.
 - **A note changed in two places** gets a card in Sync with both versions, one below the other;
   what only one of them has is marked in yellow, never struck through: neither is wrong.
 - **The PIN** has its own keypad (on the computer the keyboard works too), so no keyboard slides in and no password manager asks.

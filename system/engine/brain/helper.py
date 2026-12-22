@@ -130,7 +130,8 @@ class Keeper:
                 out.append((str(p), st.st_mtime_ns, st.st_size))
             except OSError:
                 continue
-        out.append(("pin", bool(phone.state(brain).get("pin"))))        # with the first PIN, private text leaves the page
+        pin = phone.state(brain)
+        out.append(("pin", bool(pin.get("pin")), (pin.get("box") or {}).get("id")))      # with the first PIN, private text leaves the page; a new one locks the phone's copy anew
         return hashlib.sha256(repr(sorted(map(str, out))).encode()).hexdigest()
 
     def rebuild(self, brain):
@@ -179,8 +180,10 @@ class Keeper:
             brain = self.make_brain()
             full = json.loads(DATA_RX.search(brain.path(*PAGE.split("/")).read_bytes()).group(1))
             with writing(brain):
-                data = phone.trim(full, Vault(brain))
-            data = phone.kept(data) if kept_copy else data
+                vault = Vault(brain)
+                data = phone.trim(full, vault)
+                if kept_copy:
+                    data = phone.kept(data, vault, phone.state(brain).get("box"))
             return json.dumps({"v": v, "code": self.code, "data": data}, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
     def checkpoint(self):

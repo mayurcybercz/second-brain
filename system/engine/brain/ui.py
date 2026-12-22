@@ -39,7 +39,7 @@ SCRIPTS = ("stage.js", "island.js", "web.js", "pin.js", "page.js")      # joined
 PARTS = Path(__file__).with_name("page")
 
 # the page as an app on the owner's phone (phone.py, page/phone.js)
-PHONE_SCRIPTS = ("waiting.js", "stage.js", "island.js", "web.js", "pin.js", "phone.js", "page.js")
+PHONE_SCRIPTS = ("waiting.js", "stage.js", "island.js", "web.js", "lockbox.js", "pin.js", "phone.js", "page.js")
 PHONE_CSP = "; manifest-src 'self'; img-src 'self'; worker-src 'self'"
 PHONE_HEAD = """<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.png"><meta name="theme-color" content="#6db8ea">"""
 MANIFEST = {

@@ -135,12 +135,12 @@ def assemble(data: dict, repo: str) -> str:
     page = swap(read(PARTS / "page.js"), ('const LIVE = location.protocol.startsWith("http");', "const LIVE = true;"), ("function stage() {\n", "function stage() {\n  if (away()) return;\n"))
     js = lambda s: re.sub(r"</(script)", r"<\\/\1", s, flags=re.I)
     embed = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    picture = "data:image/webp;base64," + base64.b64encode((HERE / "phone.webp").read_bytes()).decode()
+    picture = lambda name: "data:image/webp;base64," + base64.b64encode((HERE / name).read_bytes()).decode()
     scripts = "\n".join(read(p) for p in (PARTS / "stage.js", HERE / "sorter.js", HERE / "helper.js", PARTS / "island.js", PARTS / "web.js"))
     sample = f"/* the engine's own page, with a stand-in for its helper */\nfunction openSample(fetch, navigator, confirm, addEventListener, setInterval, away) {{\n{read(PARTS / 'pin.js')}\n{page}\nreturn {{ refresh, look }};\n}}"
     out = read(HERE / "guide.html")
     for slot, value in {"SCENES": scenes.symbols() + icons, "SHELL": shell, "CSS": scenes.css() + read(PARTS / "page.css") + read(HERE / "guide.css"),
-                        "PHONE": picture, "KIT": embed, "THREE": js(read(PARTS / "three.min.js")), "SCRIPT": js(scripts + "\n" + sample + "\n" + read(HERE / "guide.js")),
+                        "PHONE": picture("phone.webp"), "PIN": picture("phone-pin.webp"), "KIT": embed, "THREE": js(read(PARTS / "three.min.js")), "SCRIPT": js(scripts + "\n" + sample + "\n" + read(HERE / "guide.js")),
                         "REPO": repo}.items():
         assert "{{" + slot + "}}" in out, slot
         out = out.replace("{{" + slot + "}}", value)

@@ -12,10 +12,11 @@ never the public `funnel`). A request from there has to get past all of these:
 
 What is private needs the PIN as well: notes marked `sensitive`, day pages, lines marked
 `#private` and lines that hold a password or the like. Today's tasks and the habits show
-without it and work without the computer (a choice, see DESIGN.md). This file takes them out before anything is sent (`trim`),
-and the copy a phone keeps for when the computer is out of reach leaves them out altogether
-(`kept`). The lists of what may be sent are lists of what is allowed, so something new in
-the page's data stays here until it is added to them.
+without it and work without the computer (a choice, see DESIGN.md). This file takes them out before anything is sent (`trim`).
+The copy a phone keeps for when the computer is out of reach has them locked, with the PIN as the
+key (`kept`, lockbox.py), except notes that hold a password or the like: those never go into it.
+The lists of what may be sent are lists of what is allowed, so something new in the page's data
+stays here until it is added to them.
 
 The page on this computer asks for the same PIN before it shows a private note (`cover`).
 That guards the page, not the files, which any program on this
@@ -34,7 +35,7 @@ import subprocess
 import threading
 import time
 
-from . import edits, qr
+from . import edits, lockbox, qr
 from .model import WIKILINK_RX
 from .privacy import SECRET, TAG_RX, truthy
 from .proposals import pending_proposals
@@ -198,7 +199,8 @@ class Phones:
             brain = self.brain
             if state(brain).get("pin") and not sure:
                 self._try(old)
-            save(brain, {**state(brain), "pin": {"salt": salt.hex(), "hash": _mash(pin, salt)}, "wrong": None})
+            s = state(brain)
+            save(brain, {**s, "pin": {"salt": salt.hex(), "hash": _mash(pin, salt)}, "wrong": None, "box": lockbox.make(pin, s.get("box"))})
             self.opened.clear()
 
     def manage(self, ev: dict, port: int) -> dict:
@@ -293,6 +295,9 @@ class Phones:
             raise ValueError("it is not clear what to open")
         with self.lock:
             self._try(pin)
+            s = state(self.brain)
+            if not s.get("box"):                # a PIN from before the phone kept private notes: from now on it does
+                save(self.brain, {**s, "box": lockbox.make(str(pin))})
             self.opened[(d["id"], what)] = time.monotonic() + OPEN_FOR
             return {"ok": True, "for": OPEN_FOR}
 
@@ -442,8 +447,25 @@ def trim(data: dict, vault) -> dict:
     }
 
 
-def kept(trimmed: dict) -> dict:
-    """The copy a phone keeps for when this computer is out of reach: private notes are not in it at all."""
+def _packed(vault, n) -> dict | None:
+    """A note as the phone locks it away: what the PIN shows, and what changing it takes. None: it holds a password or
+    the like, and a short PIN is too weak a lock for that."""
+    from .ui import clean_body
+    if SECRET.search(n.title + "\n" + n.body):
+        return None
+    fixed = n.archived or vault.charter(n) is None or vault.charter(n).raw
+    return {"body": clean_body(n), "private": truthy(n.fm.get("sensitive")), "tags": [str(t) for t in n.fm.get("tags") or []],
+            **({} if fixed else {"was": edits.version(n)}), **({"often": edits.often(n)} if n.type == "habit" else {})}
+
+
+def kept(trimmed: dict, vault=None, box: dict | None = None) -> dict:
+    """The copy a phone keeps for when this computer is out of reach. What is private is locked in it, and only its names show, as
+    when the computer is there. Before a PIN was ever given there is no lock: then private notes are not in it at all."""
+    if box:
+        waits = trimmed["waiting"]
+        notes = {n["id"]: _packed(vault, vault.by_id[n["id"]]) for n in trimmed["nodes"] if (n.get("cov") or n.get("hid")) and n["id"] in vault.by_id}
+        return {**trimmed, "copy": True, "box": lockbox.pack(box, {i: n for i, n in notes.items() if n}),
+                "waiting": {**waits, "props": [p for p in waits["props"] if not p.get("hid")], "later": [p for p in waits["later"] if not p.get("hid")]}}
     gone = {n["id"]: n["title"] for n in trimmed["nodes"] if n.get("sens")}
     names = [t for i, t in gone.items()]
     here = lambda pairs: [p for p in pairs if p[0] not in gone]
@@ -536,7 +558,10 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
             return keeper.edit(ev)
         if phones.had(ev.get("id")) is not None:        # it was saved, only the answer got lost
             return {"ok": True, "again": True}
-        guard(keeper.peek(lambda v: needs(v, ev.get("node"))))
+        if ev.get("sealed"):                    # made without the computer, after the PIN: nobody else could have sealed it
+            ev = lockbox.change(state(phones.brain).get("box"), ev)
+        else:
+            guard(keeper.peek(lambda v: needs(v, ev.get("node"))))
         before = phones.had(ev.get("prev"))     # an earlier change to the same note that arrived after all: this one builds on it
         if isinstance(before, str):
             ev = {**ev, "was": before}
@@ -545,9 +570,17 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
         try:
             r = keeper.edit(ev)
         except ValueError as e:
-            if str(e) == edits.CHANGED:
-                return {"ok": False, "clash": True, "why": str(e)}
-            raise
+            if str(e) != edits.CHANGED:
+                raise
+            if keeper.peek(lambda v: _same(v, ev)):
+                r = {"ok": True, "again": True}     # both say the same by now: nothing to choose
+            else:
+                both = keeper.peek(lambda v: _both(v, ev))
+                if both is None:
+                    return {"ok": False, "clash": True, "why": str(e)}
+                r = keeper.edit({**ev, **both})
+                phones.note(ev.get("id"), True)     # the page is not what the phone thinks it is: a next change is put together again
+                return r
         phones.note(ev.get("id"), keeper.peek(lambda v: edits.version(v.by_id[str(ev["node"])])))
         return r
     if where == "decide":
@@ -570,6 +603,22 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
             r = {**r, "rows": show, "hid": len(r["rows"]) - len(show)}
         return r
     return None
+
+
+def _same(vault, ev) -> bool:
+    from .ui import clean_body
+    n = vault.by_id.get(str(ev.get("node") or ""))
+    return n is not None and not ev.get("set") and str(ev.get("title") or "").strip() == n.title and str(ev.get("text") or "").strip() == clean_body(n).strip()
+
+
+def _both(vault, ev) -> dict | None:
+    """A day page changes by itself: a tick is written there, and the day is closed. A change to other lines goes in beside that."""
+    from .ui import clean_body
+    n = vault.by_id.get(str(ev.get("node") or ""))
+    if n is None or n.type != "day" or n.archived or not isinstance(ev.get("base"), str):
+        return None
+    text = edits.merge(ev["base"], str(ev.get("text") or ""), clean_body(n))
+    return None if text is None else {"was": edits.version(n), "text": text}
 
 
 def _hot_row(vault, r, far) -> bool:

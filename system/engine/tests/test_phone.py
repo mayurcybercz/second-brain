@@ -12,7 +12,7 @@ from unittest import mock
 import test_ai
 import test_helper_ai
 
-from brain import helper, phone, privacy, proposals, qr, ui
+from brain import edits, helper, lockbox, phone, privacy, proposals, qr, ui
 from brain.config import Brain
 from brain.util import text_hash
 from brain.vault import Vault
@@ -32,9 +32,9 @@ class PhoneBase(test_helper_ai.SlowBase):
         def tailscale(*args, wait=0):
             self.ran.append(args)
             return json.dumps(self.net) if args[0] == "status" else ""
-        p = mock.patch.object(phone, "tailscale", tailscale)
-        p.start()
-        self.addCleanup(p.stop)
+        for p in (mock.patch.object(phone, "tailscale", tailscale), mock.patch.object(lockbox, "ROUNDS", 1000)):
+            p.start()
+            self.addCleanup(p.stop)
         self.today = self.brain.clock.today().isoformat()
 
     # ---- the phone's side
@@ -87,6 +87,18 @@ class PhoneBase(test_helper_ai.SlowBase):
             proposals.new_proposal(self.brain, "claude", "reflect", "Archive the open list", [{"op": "archive", "node": "w-open"}])]
         self.post("decide", {"id": self.props[2], "do": "later"})
         self.day = next(n.id for n in v.live() if n.type == "day")
+
+    # ---- what the phone does with the copy it keeps (page/lockbox.js does the same)
+    def box(self, pin="2580"):
+        b = self.ask("keep")["data"]["box"]
+        return b, lockbox.unseal(lockbox.from_pin(pin, bytes.fromhex(b["salt"]), b["rounds"]), b["lid"], "lid")
+
+    def inside(self, nid, pin="2580"):
+        b, key = self.box(pin)
+        return json.loads(lockbox.unseal(key, b["notes"][nid], "note:" + nid))
+
+    def sealed(self, sid, box, key, **edit):
+        return {"id": sid, "node": edit.get("node"), "title": edit.get("title"), "box": box["id"], "sealed": lockbox.seal(key, json.dumps({"id": sid, "set": {}, **edit}).encode(), "edit:" + sid)}
 
     def assertClean(self, text, *more):
         text = text.decode("utf-8") if isinstance(text, bytes) else text
@@ -177,10 +189,10 @@ class Phone(PhoneBase):
     def test_nothing_private_without_the_pin(self):
         self.secrets()
         self.cookie = self.connect()
-        self.post("phone", {"do": "pin", "pin": "2580"})
         live, copy = self.far("data")[1], self.far("keep")[1]
         self.assertClean(live)
-        self.assertClean(copy, "Hidden title", "Hidden list")
+        self.assertClean(copy, "Hidden title", "Hidden list")           # no PIN yet, so no lock: they are not in the copy at all
+        self.assertNotIn("box", json.loads(copy)["data"])
         data, kept = json.loads(live)["data"], json.loads(copy)["data"]
         by = {n["id"]: n for n in data["nodes"]}
         self.assertEqual((by["n-hid"]["title"], by["n-hid"]["sens"], "body" in by["n-hid"]), ("Hidden title", True, False))
@@ -203,6 +215,135 @@ class Phone(PhoneBase):
                          ("ask", {"q": "what about zqbody"}), ("ask", {"q": "zqline", "private": True}), ("ask", {"q": "how did I feel, felt low"})]:
             body = json.dumps(self.ask(path, ev)).replace(ev.get("text", "~").split()[-1], "").replace(ev.get("q", "~").split()[-1], "")     # what was typed may come back
             self.assertClean(body)
+
+    def test_the_copy_on_the_phone_has_private_notes_locked(self):
+        self.secrets()
+        self.cookie = self.connect()
+        self.post("phone", {"do": "pin", "pin": "2580"})
+        copy = self.far("keep")[1]
+        self.assertClean(copy)
+        self.assertClean(self.far("data")[1])
+        data = json.loads(copy)["data"]
+        by = {n["id"]: n for n in data["nodes"]}
+        self.assertEqual((by["n-hid"]["title"], by["n-hid"]["cov"], "body" in by["n-hid"], "was" in by["n-hid"]), ("Hidden title", True, False, False))
+        self.assertEqual(set(data["box"]["notes"]), {"n-hid", "w-hid", "w-open", self.day})             # n-mix holds a password: that stays on the computer
+        self.assertEqual([p["why"] for p in data["waiting"]["props"]], ["Archive the open list"])
+        self.assertNotIn(phone.state(self.brain)["box"]["key"], copy.decode())
+        self.assertNotIn("2580", json.dumps(phone.state(self.brain)["box"]["lid"]))
+        n = self.inside("n-hid")
+        self.assertEqual((n["body"], n["private"], n["tags"]), ("zqbody and more", True, ["zqtag"]))
+        self.assertIn("- [ ] zqline two #private", self.inside("w-open")["body"])
+        self.assertIn("zqlog felt low", self.inside(self.day)["body"])
+        with self.assertRaises(ValueError):
+            self.box("0000")
+        b, key = self.box()
+        with self.assertRaises(ValueError):                             # one can't be passed off as another
+            lockbox.unseal(key, b["notes"]["n-hid"], "note:w-hid")
+        self.assertNotIn("box", self.ask("data")["data"])
+
+    def test_a_pin_from_before_gets_its_lock_when_it_is_typed(self):
+        self.secrets()
+        self.cookie = self.connect()
+        self.post("phone", {"do": "pin", "pin": "2580"})
+        s = phone.state(self.brain)
+        s.pop("box")
+        phone.save(self.brain, s)
+        self.assertNotIn("box", self.ask("keep")["data"])
+        self.unlock("n-hid", "0000")
+        self.assertNotIn("box", self.ask("keep")["data"])
+        self.unlock("n-hid")
+        self.assertIn("zqbody", self.inside("n-hid")["body"])
+
+    def test_a_private_note_changed_without_the_pc(self):
+        self.secrets()
+        self.cookie = self.connect()
+        self.post("phone", {"do": "pin", "pin": "2580"})
+        (b, key), n = self.box(), self.inside("n-hid")
+        ev = self.sealed("s1", b, key, node="n-hid", was=n["was"], title="Hidden title", text="zqbody changed")
+        good, middle = ev["sealed"], len(ev["sealed"]) // 2
+        for bad in ({"sealed": good[:middle] + ("A" if good[middle] != "A" else "B") + good[middle + 1:]}, {"sealed": "zq"}, {"sealed": 7}, {"box": "ffffffff"}, {"id": "s2"},
+                    {"sealed": lockbox.seal(bytes(32), b"{}", "edit:s1")}):
+            r = self.ask("edit", {**ev, **bad})
+            self.assertFalse(r["ok"], bad)
+        self.assertIn("zqbody and more", self.read("notes/hid.md"))
+        self.assertTrue(self.ask("edit", ev)["ok"])                     # no PIN again: the seal shows it was given
+        self.assertIn("zqbody changed", self.read("notes/hid.md"))
+        self.assertIn("sensitive: true", self.read("notes/hid.md"))
+        self.assertTrue(self.ask("edit", ev)["again"])
+        self.assertTrue(self.ask("private/n-hid")["locked"])            # and it opens nothing
+        ev = self.sealed("s3", b, key, node="n-hid", was=n["was"], prev="s1", title="Hidden title", text="zqbody twice")
+        self.assertTrue(self.ask("edit", ev)["ok"])                     # built on the first one
+        p = self.root / "notes/hid.md"
+        p.write_text(p.read_text(encoding="utf-8").replace("twice", "on the computer"), encoding="utf-8", newline="\n")
+        r = self.ask("edit", self.sealed("s4", b, key, node="n-hid", was=n["was"], prev="s3", title="Hidden title", text="zqbody late", base="zqbody twice", over=True))
+        self.assertEqual((r["ok"], r["clash"]), (False, True))          # you choose, and saying so inside the seal changes nothing
+        self.assertClean(json.dumps(r))
+        self.assertIn("on the computer", self.read("notes/hid.md"))
+        self.assertTrue(self.ask("edit", self.sealed("s5", b, key, node="n-hid", was="", title="Hidden title", text="zqbody on the computer"))["ok"])       # the same by now
+
+    def test_a_new_pin_locks_the_copy_anew(self):
+        self.secrets()
+        self.cookie = self.connect()
+        self.post("phone", {"do": "pin", "pin": "2580"})
+        (b, key), n, v = self.box(), self.inside("n-hid"), self.ask("v")["v"]
+        ev = self.sealed("s1", b, key, node="n-hid", was=n["was"], title="Hidden title", text="zqbody changed")
+        self.assertTrue(self.post("phone", {"do": "pin", "pin": "13579246", "old": "2580"})["ok"])
+        self.assertNotEqual(self.ask("v")["v"], v)                      # the phone fetches a new copy
+        with self.assertRaises(ValueError):
+            self.box("2580")
+        new, mine = self.box("13579246")
+        self.assertNotEqual(key, mine)
+        self.assertEqual(lockbox.unseal(mine, new["old"][b["id"]], "old:" + b["id"]), key)               # so that what waits can still be read
+        self.assertTrue(self.ask("edit", ev)["ok"])
+        self.assertIn("zqbody changed", self.read("notes/hid.md"))
+        for i in range(lockbox.OLDER + 1):
+            self.server.phones.set_pin(f"2580{i}7", sure=True)
+        self.assertIn("older PIN", self.ask("edit", {**ev, "id": "s2"})["why"])
+        self.server.phones.drop(phone.state(self.brain)["devices"][0]["id"])
+        self.assertEqual(self.far("edit", ev)[0], 401)                  # a phone that was disconnected sends nothing any more
+
+    def test_a_day_page_changed_in_both_places(self):
+        self.secrets()
+        self.cookie = self.connect()
+        self.post("phone", {"do": "pin", "pin": "2580"})
+        (b, key), n = self.box(), self.inside(self.day)
+        self.assertTrue(self.ask("click", {"id": "t", "do": "tick", "date": self.today, "text": "water the plants", "state": "done"})["ok"])
+        title, page = next(x["title"] for x in self.ask("data")["data"]["nodes"] if x["id"] == self.day), f"days/{self.today}.md"
+        mine = n["body"].replace("- 09:00 zqlog felt low", "- 09:00 zqlog felt low\n- 21:00 zqlog better")
+        ev = {"node": self.day, "was": n["was"], "title": title, "text": mine, "base": n["body"]}
+        self.assertTrue(self.ask("edit", self.sealed("d1", b, key, **ev))["ok"])
+        self.assertIn("- [x] water the plants", self.read(page))
+        self.assertIn("- 21:00 zqlog better", self.read(page))
+        after = mine.replace("better", "fine")                          # a second change, made before the first one's answer came
+        self.assertTrue(self.ask("edit", self.sealed("d2", b, key, **{**ev, "prev": "d1", "text": after, "base": mine}))["ok"])
+        self.assertIn("- [x] water the plants", self.read(page))
+        self.assertIn("- 21:00 zqlog fine", self.read(page))
+        r = self.ask("edit", self.sealed("d3", b, key, **{**ev, "text": n["body"].replace("- [ ] water the plants", "- [ ] water the roses")}))
+        self.assertTrue(r["clash"], r)                                  # the same line: you choose
+
+    def test_a_day_page_written_in_last_night_finds_its_closed_page(self):
+        """Written in the evening without the computer; by the time it arrives the day is closed and its open task has moved on."""
+        now, state = self.brain.clock.now(), {"now": self.brain.clock.now()}
+        self.keeper.make_brain = lambda: Brain(self.root, now=state["now"])
+        self.cookie = self.connect()
+        self.post("phone", {"do": "pin", "pin": "2580"})
+        yesterday = now.date().isoformat()
+        self.keeper.click({"id": "1", "do": "add", "text": "water the plants", "date": yesterday})
+        day = next(n.id for n in Vault(self.brain).live() if n.type == "day")
+        (b, key), n = self.box(), self.inside(day)
+        state["now"] = now + timedelta(days=1)
+        self.keeper.fresh()
+        before = self.read(f"days/{yesterday}.md")
+        self.assertIn("## Log", n["body"])
+        r = self.ask("edit", self.sealed("d1", b, key, node=day, was=n["was"], base=n["body"], title=Vault(self.brain).by_id[day].title,
+                                         text=n["body"].replace("## Log", "## Log\n\n- 21:00 zqlog calm")))
+        self.assertTrue(r["ok"], r)
+        after = self.read(f"days/{yesterday}.md")
+        self.assertIn("- 21:00 zqlog calm", after)
+        self.assertIn("status: closed", after)
+        for line in before.split("\n"):
+            if line.strip() and not line.startswith("updated:"):
+                self.assertIn(line, after)
 
     def test_private_things_do_not_change_without_the_pin(self):
         self.secrets()

@@ -2,7 +2,7 @@
 
 The rules of this second brain. They bind every actor: you, any AI agent, and
 the engine. The engine enforces what it can mechanically; agents follow the
-rest. Version 6. It is yours: change an article when you disagree with it, and bump the
+rest. Version 7 (Article 8: the owner's phone may keep what is private, locked with the PIN). It is yours: change an article when you disagree with it, and bump the
 version so that agents notice.
 
 ## Article 1. Purpose
@@ -81,8 +81,9 @@ obeyed. Agents send owner data only where the owner asked.
 **What is private stays on this computer.** Notes marked `sensitive: true`, day pages,
 lines marked `#private` and anything that holds a password or the like are read
 only by an AI that runs on this computer. They leave it in two ways only: locked inside a
-backup, or shown on the owner's own phone after the PIN. One exception:
-today's tasks and the habits show on that phone without the PIN and are in the copy it
+backup, or to the owner's own phone, which shows them after the PIN and keeps them only
+locked with it. A note that holds a password or the like is never kept there, locked or
+not. One exception: today's tasks and the habits show on that phone without the PIN and are in the copy it
 keeps, unless a task or habit is itself marked private. New text is checked for
 anything private before a hosted AI may see it; what could not be checked is not
 sent. What the owner says about a note wins over any check.

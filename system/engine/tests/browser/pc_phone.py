@@ -17,6 +17,9 @@ put("worklists", "buy", "worklist", "Grocery list", "- [ ] Desk lamp\n- [ ] Umbr
 put("notes", "self", "note", "Quiet wishes", "- Stop losing the umbrella\n- zqsecret words", "sensitive: true\n")
 put("notes", "plain", "note", "Plan the trip", "- book the train\n- pack the tent", "category: home\ntags: [travel]\n")
 put("notes", "mixed", "note", "Mixed note", "- an open line\n- zqline is private #private", "category: home\n")
+if B.name == "b-private":
+    put("worklists", "gifts", "worklist", "Gift list", "- [ ] zqring\n- [ ] zqbook", "board: daily\nsensitive: true\n")
+    put("notes", "bank", "note", "Bank things", "- password: zqhunter2", "sensitive: true\n")
 NET = {"BackendState": "Running", "Self": {"DNSName": "home.tail0.ts.net.", "UserID": 7, "HostName": "home", "TailscaleIPs": ["100.1.1.1"]}, "User": {"7": {"LoginName": "me@example.com"}},
        "Peer": {"a": {"HostName": "Galaxy", "TailscaleIPs": ["100.1.1.2"]}}}
 phone.tailscale = lambda *a, wait=0: json.dumps(NET) if a[0] == "status" else ""

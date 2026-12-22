@@ -1,5 +1,5 @@
 /* What the phone keeps: things you did that still have to reach your computer, and the last copy of your brain
-   (without private notes: the computer leaves them out). Shared by the page (phone.js) and its worker (sw.js). */
+   (private notes and changes to them only locked: lockbox.js). Shared by the page (phone.js) and its worker (sw.js). */
 const Waiting = (() => {
   const db = () => new Promise((ok, no) => {
     const r = indexedDB.open("second-brain", 1);
@@ -22,9 +22,9 @@ const Waiting = (() => {
     wipe: () => on("copy", "readwrite", s => s.clear()),
     /* a changed note waits. It takes in what already waited for the same note: an older change, and ticks or lines added to it */
     hold: x => navigator.locks.request("send", async () => {
-      const same = (await me.all()).filter(y => !y.sent && y.what.node === x.what.node), old = same.find(y => y.where === "edit");
+      const same = (await me.all()).filter(y => !y.sent && y.what.node === x.what.node && !(x.what.sealed && y.failed)), old = same.find(y => y.where === "edit");
       for (const y of same) if (y.where === "edit" || (y.where === "click" && /^(tick|add)$/.test(y.what.do))) await me.drop(y.id);
-      await me.put(old ? { ...x, what: { ...x.what, set: { ...old.what.set, ...x.what.set }, was: old.what.was, prev: old.id } } : x);
+      await me.put(old && !x.what.sealed ? { ...x, what: { ...x.what, set: { ...old.what.set, ...x.what.set }, was: old.what.was, prev: old.id } } : x);
     }),
     /* sends what waits, oldest first, one sender at a time. Returns { said: Map(id → answer), stop: why it stopped } */
     send: () => navigator.locks.request("send", async () => {

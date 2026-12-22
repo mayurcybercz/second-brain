@@ -169,8 +169,22 @@ Nothing sits on a server.
 1. Install Tailscale on the computer and the phone, with the same account.
 2. On the computer: *Sync*, *Connect a phone*. Scan the picture with the phone and open the link in Chrome.
 3. On the phone: *Install*. On the computer: choose a PIN for private notes.
+4. If Daily life on the phone shows *Private notes on this phone*, type the PIN there once.
 
-When the computer is off, the phone shows the last copy of your open notes, and what you add waits there. Private notes are never stored on it.
+When the computer is off, the phone shows the last copy of your notes, today's tasks and your habits. What you add, tick or change
+waits there and goes out when the computer is back. If a note was changed in both places, *Sync* shows both and you choose.
+Asking, *remove …* and *change …* need the computer.
+
+**Private notes** and day pages are in that copy too, but locked: your PIN opens one at a time, and what you change in them waits
+locked. A note that holds a password never goes there. What you *add* waits unlocked until it is sent, also with `#private`.
+
+How good is that lock? It stops whoever finds the phone. An expert who gets the data out of it can try every PIN of 4 digits in
+seconds and of 8 in hours; 12 digits take years (our estimates). So take a longer one, and keep the phone's own screen lock on:
+that counts more.
+
+Reading private notes without the computer has been tried on a real phone; changing them so far only in tests, on a screen of a
+phone's size.
+
 Lost it? *Sync*, *Disconnect*, or `./brain phone --disconnect "NAME"`. A forgotten PIN: `./brain phone --new-pin`.
 
 An iPhone can open the page in its browser, but nobody has tested it yet.

@@ -66,6 +66,7 @@
 /* 23:10 */
 #guide .phone{margin:0 auto;padding:9px;border-radius:44px;background:#0b1024;box-shadow:0 0 0 1px rgba(190,205,255,.25),0 40px 90px -20px #000;flex:none}
 .phone img{display:block;height:min(74vh,660px);width:auto;border-radius:36px}
+.phones{display:flex;align-items:center;justify-content:center;flex:none;margin:0 auto}#guide .phones .phone{margin:0;position:relative}#guide .phones .back{transform:scale(.86);margin-right:clamp(-120px,calc(9vw - 190px),-60px)}
 /* 02:00 */
 .steps{margin-top:14px!important}.steps li{position:relative;padding:9px 0 9px 30px;border-top:1px solid var(--line);font-size:16px;line-height:1.4}
 .steps li::before{content:"";position:absolute;left:4px;top:12px;width:7px;height:13px;border:solid var(--green);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
@@ -100,8 +101,10 @@
 [data-mode=guide] :is(#web,.web,#island,#stage canvas){touch-action:pan-y!important;cursor:default}
 @media (hover:hover) and (pointer:fine){.rail a:hover span{background:var(--thick)}.tries button:hover,.questions button:hover{text-decoration-thickness:2px}}
 @media (max-width:1249px){
+  .phones{position:relative;right:52px}
   #guide section[data-web]:not(.read){align-items:flex-end;padding-bottom:60px}#guide section[data-web]:not(.read)>div{width:min(640px,100%)}
 }
+@media (min-width:861px) and (max-width:1249px){#guide .phones .back{display:none}}
 @media (max-width:860px){
   .rail{display:none}
   #guide{font-size:16px}
@@ -111,7 +114,7 @@
   #guide .first h1{font-size:31px}
   #guide section[data-web]:not(.read){padding-top:86vh;min-height:170vh}#guide section[data-web]:not(.read)>div{width:100%}
   #guide .read{padding:80px 14px}#guide .calmbtn{right:12px;top:12px}
-  #guide #pocket{flex-direction:column;align-items:center;justify-content:flex-end;padding-top:90px}#guide .phone{padding:7px;border-radius:32px}.phone img{height:min(52vh,460px);border-radius:26px}
+  .phones{right:0}#guide #pocket{flex-direction:column;align-items:center;justify-content:flex-end;padding-top:90px}#guide .phone{padding:7px;border-radius:32px}.phone img{height:min(46vh,400px);border-radius:26px}#guide .phones .back{margin-right:-64px}
   .samplebar span{display:none}.samplebar{padding:6px;left:auto;right:12px;translate:none}
 }
 @media (max-width:700px){.trail::before{left:6px}.trail li{grid-template-columns:minmax(0,1fr);padding-left:32px}.trail li::before{left:0}#guide .trail .here{margin-top:6px}}

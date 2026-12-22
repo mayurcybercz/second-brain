@@ -54,7 +54,8 @@ Add the line, with what it should have been, to `system/engine/tests/samples.yam
 - **Small.** Python 3.10+ with PyYAML (and tzdata on Windows), nothing else. No build step, no server, no database.
 - **Rules first.** What the engine may do to somebody's notes is in [CONSTITUTION.md](CONSTITUTION.md). It never deletes, and it never
   changes meaning.
-- **No new way out.** Only `ai.claude` sends text to a hosted service, after `privacy.py`. Only `phone.trim` decides what a phone gets.
+- **No new way out.** Only `ai.claude` sends text to a hosted service, after `privacy.py`. Only `phone.trim` decides what a phone gets,
+  and what is private is stored there only through `lockbox.py`.
   Both have tests that plant secret words and look for them.
 - **Windows, macOS and Linux.** Write files with `encoding="utf-8", newline="\n"`, move them with `os.replace`.
 - **Plain words** on the page, no jargon. [DESIGN.md](DESIGN.md) says how it looks and why.

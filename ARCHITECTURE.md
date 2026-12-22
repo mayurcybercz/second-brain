@@ -1,6 +1,6 @@
 # Architecture: how this brain exists, updates and repairs itself
 
-Version 0.8, the first public one. Everything here works with plain files and a
+Version 0.8.1 (0.8 was the first public one; new since then: private notes on the phone without the computer, locked, section 9). Everything here works with plain files and a
 terminal, with any AI or none: the built-in rules are always there underneath. The
 visual page is one more view of those files, never a second place they live. Why it is
 built this way: [PHILOSOPHY.md](PHILOSOPHY.md). "The owner" is you, the person whose
@@ -476,8 +476,8 @@ than three days old.
 
 ## 9. The phone
 
-Optional. The same page, as an app on the owner's Android phone (`phone.py`, `page/phone.js`,
-`page/waiting.js`, `page/sw.js`). The helper still listens to this computer only;
+Optional. The same page, as an app on the owner's Android phone (`phone.py`, `lockbox.py`, `page/phone.js`,
+`page/lockbox.js`, `page/waiting.js`, `page/sw.js`). The helper still listens to this computer only;
 Tailscale carries the phone's requests to it over a private link between the owner's own
 devices (`tailscale serve`, port 8443, never the public `funnel`).
 
@@ -491,12 +491,14 @@ devices (`tailscale serve`, port 8443, never the public `funnel`).
 | the page itself | anything that changes something must come from the page (Origin) |
 
 A phone is disconnected on the computer, on the phone, or with `./brain phone --disconnect NAME`;
-its copy is wiped at its next contact. `./brain phone --off` closes the link for all.
+its copy is wiped at its next contact; until then what is private in it stays locked with the
+PIN. `./brain phone --off` closes the link for all.
 
 **What is private** (`trim`): notes marked `sensitive`, day pages, lines marked `#private`
 and lines with a password or the like are taken out on the computer, before anything is sent.
 The lists of what may be sent are lists of what is allowed, so a new kind of data stays on
-the computer until somebody adds it.
+the computer until somebody adds it. What the phone may keep of it for later is locked first; see
+*Private notes without the computer* below.
 
 **The PIN** (4 to 12 digits, checked on the computer, five wrong tries mean fifteen minutes'
 wait; `page/pin.js`) opens one thing at a time, on one device: a note, a question
@@ -505,7 +507,8 @@ so that they can be seen at a glance, unless one is itself private. A private no
 it every time, and is covered again when it is closed, when another note opens, when the
 page loads again, or after five minutes. It is also needed to
 edit or tick what is behind it, to say something is not private and to approve a change to
-it. Adding needs no PIN: it shows nothing. A page left open asks for new data by itself, and
+it. Adding needs no PIN: it shows nothing (only without the computer, to a private list, it does: the
+new line has to be locked in with the rest). A page left open asks for new data by itself, and
 that alone keeps nothing open.
 
 **The same PIN on the computer** (`cover`): from the moment there is one, the text of notes marked
@@ -518,12 +521,12 @@ the page, not the files: whoever can open the folder can read them.
 
 | Piece | What happens |
 | --- | --- |
-| the last copy (`kept`) | open notes and lists, today's tasks and the habits; nothing that needs the PIN is in it, not even its name |
-| adding, ticking and changing open notes | waits on the phone, visibly, and goes out by itself when the computer is back. A tick from last night finds its task on the new day's page |
+| the last copy (`kept`) | notes and lists, today's tasks and the habits. Of what is private only the name can be read, as when the computer is there; its text is locked |
+| adding, ticking and changing notes | waits on the phone, visibly, and goes out by itself when the computer is back. A tick from last night finds its task on the new day's page |
 | nothing twice | everything carries its own number; the computer remembers the last 800 |
 | dates | “tomorrow” counts from when it was typed, not from when it arrived |
 | sharing from another app | the page's worker takes it in, with or without a connection |
-| asking, *remove …* and *change …*, private notes, day pages | need the computer; the page says so |
+| asking, *remove …* and *change …*, suggestions about private notes | need the computer; the page says so |
 
 **Changing a note without the computer.** The copy says which version of each open note
 it holds (`was`), so the editor opens as usual.
@@ -535,7 +538,27 @@ it holds (`was`), so the editor opens as usual.
 | the answer got lost | the computer knows the change by its number: nothing twice, and no false alarm |
 | the note also changed on the computer | nothing is overwritten. Sync shows both versions with the differences marked: *Keep this phone's* (the other goes into the history first) or *Keep the computer's* (with undo) |
 | it is gone or private on the computer by now | Sync says so; the text can be added as a new note, or saved after the PIN |
-| private notes, or marking one private | need the computer: nothing private waits on the phone |
+
+**Private notes without the computer** (`lockbox.py`, `page/lockbox.js`). Private notes, day pages and
+notes with a `#private` line are in the copy too, locked on the computer before they are sent.
+
+| Piece | How |
+| --- | --- |
+| the key | 32 random bytes, made on the computer and kept in `system/state/phone.json`. The phone gets it sealed with the PIN; the PIN itself is on neither. A guess costs a million rounds of PBKDF2 |
+| the lock | each note on its own: a key stream from HMAC-SHA256 and a second HMAC-SHA256 that notices any change. Python's standard library and the browser both have the parts, so nothing has to be installed. What a sealed text is for is part of the seal: one can't stand in for another |
+| opening | the PIN opens one note for five minutes, as with the computer. Five wrong tries mean fifteen minutes' wait; the phone counts these itself, which stops a finger, not somebody who copied its data |
+| changing | the change waits sealed with the same key, only the note's name readable. The computer takes it without the PIN: nobody could have sealed it without giving the PIN on the phone |
+| changed in both places | Sync names the note; both versions show after the PIN |
+| day pages | the brain writes there itself (ticks, closing the day), so changes to other lines are put together (`edits.merge`); only a line both changed is a choice |
+| a new PIN | makes a new key; the last four still open what is on its way |
+| a note with a password or the like in it | never goes to the phone's memory, locked or not: a short PIN is too weak for it |
+| a PIN from an older version | the computer never keeps the PIN, only its fingerprint, so it has to be typed once while the computer is there. Until then private notes are not in the copy at all. Daily life on the phone asks for it, says when they have come, and tries again if they did not |
+
+**What this lock is worth.** It keeps out whoever finds the phone, opens the app or reads its storage.
+Somebody who gets that storage out of the phone can try PINs on a computer of their own, and a strong
+graphics card manages thousands a second: all of 4 digits in seconds, 8 digits in a few hours, 12 digits
+in years (an estimate). Against them it is the phone's own encryption and screen lock that count. What you *add*
+waits as you typed it, also with `#private`, until the computer has it.
 
 The empty page is all that Google sees when Chrome makes an installed app of it: a name,
 an icon and the address. A new version of the page reaches the phone by itself.
@@ -550,7 +573,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | Context rot | `derived/now.md` is capped and read first; index-first navigation |
 | Collector's fallacy | automatic filing; inbox age limit; resurfacing; health trend; passing remarks land on a temporary day page, not the permanent shelf; unsure filings are listed for a quick check |
 | The helper as a way in | it answers only this computer, at an address with a random key (kept out of git); it checks the Host and the Origin of every request, shares nothing across sites, and knows a short list of requests (click, add, change, edit, decide, ask, back up, phones, PIN), each checked |
-| The phone as a way in, or a lost phone | section 9: the owner's own Tailscale account, a connected phone, the PIN; private text is taken out on the computer and never stored on the phone; a lost phone is shut out with one click. Tests plant secret words in every private place and fail if one gets through |
+| The phone as a way in, or a lost phone | section 9: the owner's own Tailscale account, a connected phone, the PIN; private text is taken out or locked on the computer before it is sent, and stored on the phone only locked with the PIN; a lost phone is shut out with one click. Tests plant secret words in every private place and fail if one gets through |
 | A hosted AI seeing too much | only `ai.claude` sends anything out, and only text that passed the privacy check or comes from an open note; not checked means not sent; tests fail if private text reaches it |
 | A note that gives an AI orders | the AI has no tools and returns only labels or an answer, which the engine checks; such captures are held and shown to no AI |
 | Losing the computer | locked daily copies in a folder of your choice, proven by opening them |
@@ -580,7 +603,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | --- | --- |
 | this folder on the computer | the brain itself: notes, engine, rules, history (git) |
 | the backup folder, if you chose one | locked copies of the whole brain folder and its history (section 8) |
-| the phone | the empty page as an app; a copy of the open notes, today's tasks and habits; what still waits for the computer |
+| the phone | the empty page as an app; a copy of the notes, today's tasks and habits, with what is private in it locked; what still waits for the computer |
 | Claude | the brain stores nothing there. It is shown open text for filing and questions, one request at a time (section 7); what Anthropic keeps of a request follows its terms and the owner's privacy settings |
 | Ollama on the computer | the model that reads private text; it keeps nothing |
 
@@ -624,6 +647,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | `scenes.py` | The drawings on the visual page: one scene per life area, shelf and time of day. |
 | `helper.py` | The page's helper: a tiny local program that lets the visual page save. |
 | `phone.py` | The owner's phone: who may come in from outside this computer, and what it gets to see. And the PIN, on both. |
+| `lockbox.py` | The lock on what is private in the phone's copy, and on changes that come back from it. |
 | `qr.py` | A small QR code maker, for the address the phone scans. Standard library only. |
 | **Around it** | |
 | `backup.py` | Locked copies of the whole project: the software, the notes and their history. |
@@ -643,6 +667,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | `web.js` | the mind map and its brain of threads |
 | `pin.js` | the PIN pad, and covering private text again |
 | `phone.js`, `waiting.js`, `sw.js` | only on the phone: connecting, the last copy, what waits, sharing |
+| `lockbox.js` | only on the phone: opens what is locked in the last copy, and locks the changes that wait |
 | `brain.ico`, `icon-192.png`, `icon-512.png` | the icons |
 
 **Settings and state** (`system/`): `config.yaml` (what the owner chooses), `schema.yaml` (fields

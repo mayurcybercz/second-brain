@@ -72,6 +72,17 @@ function ago(s) {
 const LIVE = location.protocol.startsWith("http");
 const dayBefore = (n, from = localDay(new Date())) => { const d = asDate(from); d.setDate(d.getDate() - n); return localDay(d); };
 const bare = s => s.replace(/\s*\bdone:\d{4}-\d{2}-\d{2}/g, "").replace(/\s*↻\d+\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
+function withLine(body, text) {                          // one more task on a list, above what is done
+  const [open, ...rest] = body.split(/\n(?=## Done)/);
+  return open.trimEnd() + "\n- [ ] " + text + (rest.length ? "\n\n" + rest.join("\n") : "");
+}
+function withTick(body, text, done, day) {               // null when that task is not there. `day`: writes down when, as the computer does
+  const L = body.split("\n"), i = L.findIndex(l => { const m = /^\s*[-*] \[([ xX-])\] (.*)$/.exec(l); return m && bare(m[2]) === bare(text) && (m[1] === " ") === done; });
+  if (i < 0) return null;
+  L[i] = L[i].replace(/\[[ xX-]\]/, done ? "[x]" : "[ ]");
+  if (day) L[i] = L[i].replace(/\s*\bdone:\d{4}-\d{2}-\d{2}/, "") + (done ? " done:" + day : "");
+  return L.join("\n");
+}
 function lay(ev) {                                        // one click, laid over the data; returns how to take it back
   if (ev.do === "habit") {
     const m = marks.get(ev.node), was = m && m.get(ev.date);
@@ -92,16 +103,15 @@ function lay(ev) {                                        // one click, laid ove
     return () => { const i = tasks.indexOf(task); if (i >= 0) tasks.splice(i, 1); };
   }
   if (ev.do === "add") {
-    const [open, ...rest] = (n.body || "").split(/\n(?=## Done)/);
-    n.body = open.trimEnd() + "\n- [ ] " + ev.text + (rest.length ? "\n\n" + rest.join("\n") : "");
+    n.body = withLine(n.body || "", ev.text);
     n.total = (n.total || 0) + 1; n.updated = ev.date;
   }
   if (ev.do === "tick") {
     const done = ev.state === "done";
     for (const x of tasks) if (bare(x.raw) === bare(ev.text) && (ev.node ? x.id === ev.node : x.day === ev.date)) { took.push([x, x.done]); x.done = done; }
     if (n && n.type === "worklist") {
-      const L = n.body.split("\n"), i = L.findIndex(l => { const m = /^\s*[-*] \[([ xX-])\] (.*)$/.exec(l); return m && bare(m[2]) === bare(ev.text) && (m[1] === " ") === done; });
-      if (i >= 0) { L[i] = L[i].replace(/\[[ xX-]\]/, done ? "[x]" : "[ ]"); n.body = L.join("\n"); n.done = Math.max(0, (n.done || 0) + (done ? 1 : -1)); n.updated = ev.date; }
+      const now = withTick(n.body || "", ev.text, done);
+      if (now) { n.body = now; n.done = Math.max(0, (n.done || 0) + (done ? 1 : -1)); n.updated = ev.date; }
     }
   }
   if (ev.do === "open" && n) {
@@ -134,6 +144,7 @@ function click(ev) {
     const r = await send("click", ev);
     busy--;
     if (!r.ok) { undo(); refresh(); say("Not saved. " + r.why); return false; }
+    if (r.waiting && ev.node) refresh();                    // the list says that something waits
     if (r.v && r.was === version) version = r.v;            // this page already shows it
     const later = ev.do === "add" && !ev.node && /, due (\d{4}-\d{2}-\d{2})$/.exec(r.did && r.did.say || "");
     if (later) {                                          // "pay rent on 25 December" belongs on a list, not on today
@@ -532,7 +543,7 @@ function phones() {
       h("p", { class: "code", "aria-label": "The code: " + [...invite.code].join(" ") }, invite.code.slice(0, 3), " ", invite.code.slice(3)),
       h("p", { class: "empty" }, `Works once, for ${invite.minutes} minutes. Or type this address into Chrome and then the code: `, h("b", null, invite.address)), act("Close", () => { invite = null; refresh(); }))));
   } else {
-    if (!known.devices.length) box.append(h("p", { class: "say" }, "See your brain on your phone and add to it from anywhere, over your own private link. Your open notes, today's tasks and your habits also work there while this computer is off. Private notes and day pages need your PIN and this computer."));
+    if (!known.devices.length) box.append(h("p", { class: "say" }, "See your brain on your phone and add to it from anywhere, over your own private link. Your notes, today's tasks and your habits also work there while this computer is off. Private notes and day pages are locked in that copy, and your PIN opens them."));
     for (const d of known.devices) box.append(h("p", { class: "say" }, d.name, h("small", null, ` Last here ${ago(d.seen)}${/^(today|yesterday)$/.test(ago(d.seen)) ? " at " + d.seen.slice(11, 16) : ""}.`),
       h("button", { class: "btn", type: "button", onclick: async () => { if (confirm(`Disconnect ${d.name}? It can no longer open your brain.`) && await askPhones({ do: "drop", id: d.id })) refresh(); } }, "Disconnect")));
     box.append(h("div", { class: "decide" }, act(known.devices.length ? "Connect another phone" : "Connect a phone", async e => {
@@ -546,17 +557,19 @@ function phones() {
       e.preventDefault();
       if (a.value !== b.value) { say("The two are not the same."); b.select(); return; }
       if (await askPhones({ do: "pin", pin: a.value, ...(old ? { old: old.value } : {}) })) { pinning = false; refresh(); say("PIN saved. Every private note asks for it, here and on your phone."); }
-    } }, old, a, b, h("button", { class: "btn main", type: "submit" }, "Save"), h("button", { class: "btn", type: "button", onclick: () => { pinning = false; refresh(); } }, "Cancel")), known.pin && h("p", { class: "empty" }, "Forgot it? In a terminal: ", h("code", null, `${D.cmd} phone --new-pin`)));
+    } }, old, a, b, h("button", { class: "btn main", type: "submit" }, "Save"), h("button", { class: "btn", type: "button", onclick: () => { pinning = false; refresh(); } }, "Cancel")), h("p", { class: "empty" }, "It also locks your private notes on your phone. A longer one is harder to guess."), known.pin && h("p", { class: "empty" }, "Forgot it? In a terminal: ", h("code", null, `${D.cmd} phone --new-pin`)));
   }
   return box;
 }
 /* until the phone has used the code, or it has run out */
 async function watch(before) {
-  const mine = invite;
+  const mine = invite; let missed = 0;
   while (invite === mine && mine) {
     await new Promise(f => setTimeout(f, 2000));
-    const r = invite === mine && await askPhones();
-    if (!r) return;
+    if (invite !== mine) return;
+    const r = await send("phone", { do: "status" });
+    if (!r.ok) { if (++missed > 5) { say(r.why + "."); return; } continue; }      // a busy computer misses one now and then
+    known = r; missed = 0;
     const news = r.devices.map(d => d.id + d.since).join() !== before;
     if (news || !r.waiting) { invite = null; if (news && !known.pin) pinning = true; if (view === "sync") refresh(); say(news ? "Your phone is connected." : "That code has run out. Ask for a new one."); }
   }
@@ -616,7 +629,7 @@ function veil(text, reveal) {
   const box = h("div", { class: "veil" });
   box.append(h("div", { class: "prose", "aria-hidden": "true" }, scramble(text).split("\n").filter(Boolean).slice(0, 14).map(l => h("p", null, l))),
     h("div", { class: "ask" }, h("p", null, "This note is private."), h("button", { class: "btn main", type: "button", onclick: async () => {
-      const shown = await reveal(); if (!shown) return;
+      const shown = await reveal(box); if (!shown) return;
       box.replaceWith(shown); shown.tabIndex = -1; shown.focus({ preventScroll: true });
     } }, "Show it")));
   return box;
@@ -695,7 +708,13 @@ function openNote(id, instant, again) {
   const sheet = h("div", { class: "sheet", tabindex: -1 }, h("h1", null, n.title),
     h("p", { class: "meta" }, meta, n.tags && h("br"), n.tags && "Tags: " + n.tags.join(", ")),
     !n.raw && !n.arch && h("div", { class: "acts" }, h("button", { class: "btn main", type: "button", onclick: () => editNote(id) }, "Edit")),
-    n.sens && !(again && shownOnce === id) ? veil(n.body || PLACEHOLDER, async () => { if (n.cov && !await Pin.reveal(n)) return null; shownOnce = id; return real(); }) : real(),
+    n.sens && !(again && shownOnce === id) ? veil(n.body || PLACEHOLDER, async box => {
+      if (n.cov && !await Pin.reveal(n)) return null;
+      if (!reader.classList.contains("open") || reader.dataset.id !== id) { Pin.close(id); return null; }
+      shownOnce = id;
+      if (box.isConnected && node.get(id) === n) return real();
+      openNote(id, true, true); return null;              // new data came in while you typed the PIN, and this note was drawn again
+    }) : real(),
     n.hid > 0 && h("button", { class: "btn", type: "button", onclick: async () => { if (await Pin.reveal(n)) { shownOnce = id; openNote(id, true, true); } } }, icon("lock"), `Show ${plural(n.hid, "private line")}`),
     n.type === "worklist" && h("div", { class: "listadd" }, opened.has("read:" + id) ? adder("read:" + id, "Add to this list", text => click({ do: "add", node: id, text }))
       : h("button", { class: "btn", type: "button", onclick: () => { opened.add("read:" + id); refresh(); const i = $(`input[data-key="${CSS.escape("read:" + id)}"]`); if (i) i.focus(); } }, icon("plus"), "Add to this list")),
@@ -820,9 +839,9 @@ async function editNote(id) {
       if (me.saving) return;
       if (!me.dirty()) { openNote(id, true); return; }
       me.saving = true; warn.replaceChildren();
-      const text = read(), r = await send("edit", { node: id, was: f.was, title: title.value, text: text === start ? f.body : text, set: fields() });
+      const text = read(), r = await send("edit", { node: id, was: f.was, title: title.value, text: text === start ? f.body : text, set: fields(), ...(PHONE && f.type === "day" ? { base: f.body } : {}) });
       me.saving = false;
-      if (r.waiting) { editing = null; refresh(); openNote(id, true); say("Kept on this phone. It goes to your computer when it can be reached."); return; }
+      if (r.waiting) { editing = null; refresh(); openNote(id, true, shownOnce === id); reader.scrollTop = 0; say("Kept on this phone. It goes to your computer when it can be reached."); return; }
       if (r.ok) { editing = null; again({ told: [{ say: "Saved" }] }); return; }
       warn.append("Not saved: " + r.why + ". ");
       if (/another program/.test(r.why)) warn.append(h("button", { class: "btn", type: "button", onclick: async () => { const x = await send("note/" + id); if (x.ok) { f.was = x.note.was; me.save(); } } }, "Save mine instead"));
