@@ -7,6 +7,7 @@ import unittest
 import urllib.error
 import urllib.request
 from datetime import timedelta
+from unittest import mock
 
 from test_organize import NOW, Base
 
@@ -60,6 +61,18 @@ class Helper(Base):
                     time.sleep(0.05)
                     s.sendall(b"x" * (size // 6))
                 self.assertIn(f" {code} ".encode(), s.recv(200))
+
+    def test_started_again_it_has_the_same_address(self):
+        """A page that is still open, and the phone, look for it where it was."""
+        self.assertEqual(self.call("v")[0], 200)                         # a connection it has just closed
+        self.server.shutdown()
+        self.server.server_close()
+        with mock.patch("socket.getfqdn", side_effect=AssertionError("asks the network for a name")):
+            self.server = helper.Server((helper.HOST, self.port), self.key, self.server.keeper)
+        threading.Thread(target=self.server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True).start()
+        self.assertEqual(self.call("v")[0], 200)
+        with self.assertRaises(OSError):                               # and never two at one address
+            helper.Server((helper.HOST, self.port), self.key, self.server.keeper)
 
     def test_only_the_page_itself_may_come_in(self):
         self.assertEqual(self.call("")[0], 200)

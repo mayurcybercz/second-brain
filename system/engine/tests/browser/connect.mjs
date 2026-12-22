@@ -3,7 +3,7 @@ import { open, PY } from "./chrome.mjs"; import { spawn } from "node:child_proce
 const D = import.meta.dirname, H = process.env.BRAIN_CHECKS, [, , name, port, out] = process.argv, wait = ms => new Promise(r => setTimeout(r, ms));
 const srv = spawn(PY, [D + "/pc_phone.py", H + "/" + name, port, out], { env: { ...process.env, PYTHONIOENCODING: "utf-8" } }); srv.stderr.on("data", d => console.log(String(d).slice(0, 600)));
 const pc = await new Promise(r => { let s = ""; srv.stdout.on("data", d => { s += d; const m = /http\S+/.exec(s); if (m) r(m[0]); }); }); const U = `http://127.0.0.1:${out}/`; const ok = (n, c, x = "") => console.log((c ? "ok   " : "FAIL ") + n, c ? "" : String(x).slice(0, 500));
-const stop = setTimeout(() => { console.log("STOPPED: too long"); srv.kill(); process.exit(1); }, 60000); let b;
+const stop = setTimeout(() => { console.log("STOPPED: too long"); srv.kill(); process.exit(1); }, 150000); let b;
 const until = async (e, ms = 12000) => { for (let i = 0; i < ms / 120; i++) { try { if (await b.run(e)) return true; } catch {} await wait(120); } return false; };
 const btn = t => b.run(`[...document.querySelectorAll('.phones button')].find(x=>x.textContent==='${t}').click();1`);
 try {

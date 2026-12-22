@@ -13,9 +13,9 @@ export async function open(url, { width = 1366, height = 768, dark = false } = {
   const dir = mkdtempSync(join(tmpdir(), "cdp-"));
   const port = 9300 + Math.floor(Math.random() * 600);
   const chrome = spawn(CHROME, ["--headless=new", "--disable-gpu", `--remote-debugging-port=${port}`,
-    `--user-data-dir=${dir}`, "--no-first-run", ...MORE, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
+    `--user-data-dir=${dir}`, "--no-first-run", "--use-mock-keychain", "--password-store=basic", ...MORE, `--window-size=${width},${height}`, "about:blank"], { stdio: "ignore" });
   let target;
-  for (let i = 0; i < 60 && !target; i++) {
+  for (let i = 0; i < 200 && !target; i++) {
     await new Promise(r => setTimeout(r, 150));
     try { target = (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find(t => t.type === "page"); } catch {}
   }
@@ -47,6 +47,6 @@ export async function open(url, { width = 1366, height = 768, dark = false } = {
       writeFileSync(file, Buffer.from((await send("Page.captureScreenshot")).result.data, "base64"));
     },
     async close() { await Promise.race([send("Browser.close"), new Promise(r => setTimeout(r, 1500))]); // it may be gone before it answers
-      await new Promise(r => setTimeout(r, 400)); try { rmSync(dir, { recursive: true, force: true }); } catch {} },
+      await new Promise(r => setTimeout(r, 400)); ws.close(); chrome.kill(); chrome.unref(); try { rmSync(dir, { recursive: true, force: true }); } catch {} },
   };
 }

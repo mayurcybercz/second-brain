@@ -38,6 +38,7 @@ import urllib.error
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 
 from . import ai, ask as asking, backup, change, clicks, days, derive, edits, phone, privacy, proposals, ui
 from .journal import Journal, commit
@@ -553,13 +554,20 @@ def cookie(token, days=phone.COOKIE_DAYS) -> str:
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
-    allow_reuse_address = False         # on Windows, reuse would let a second helper share the port
+    # On Windows, reuse would let a second helper share the port. Elsewhere it only means that a
+    # helper started again gets its old address back, so an open page and a bookmark still work.
+    allow_reuse_address = os.name != "nt"
 
     def __init__(self, where, key, keeper):
         super().__init__(where, Door)
         self.key, self.keeper, self.phones = key, keeper, phone.Phones(keeper.make_brain)
         self.idle, self.limit = 0, IDLE_TICKS
         self.wake = threading.Event()
+
+    def server_bind(self):
+        """Python's own version asks the network for this computer's name first; on a Mac that can take half a minute."""
+        TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def patience(self) -> int:
         return PHONE_TICKS if self.phones.any() else IDLE_TICKS
@@ -664,9 +672,10 @@ def start(brain) -> str | None:
     launcher = brain.root / "brain" if (brain.root / "brain").exists() else Path(__file__).resolve().parents[3] / "brain"
     quiet = {"creationflags": subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" \
         else {"start_new_session": True}
-    subprocess.Popen([sys.executable, str(launcher), "--root", str(brain.root), "helper"], cwd=brain.root,
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **quiet)
-    for _ in range(100):
+    begun = subprocess.Popen([sys.executable, str(launcher), "--root", str(brain.root), "helper"], cwd=brain.root,
+                             stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True, **quiet)
+    end = time.monotonic() + 40          # a slow or busy computer
+    while time.monotonic() < end and begun.poll() is None:
         time.sleep(0.1)
         if ask(settings(brain), "v", wait=10):
             return address(settings(brain))

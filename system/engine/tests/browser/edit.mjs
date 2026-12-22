@@ -7,10 +7,11 @@ const env = { ...process.env, PYTHONIOENCODING: "utf-8" };
 const py = code => execFileSync(PY, ["-c", `import sys; sys.path.insert(0, r"${E}/system/engine")\nfrom brain import helper\nfrom brain.config import Brain\nb = Brain(r"${B}")\n${code}`], { encoding: "utf8", env }).trim();
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const ok = (name, cond, extra = "") => { console.log((cond ? "ok   " : "FAIL ") + name, cond ? "" : String(extra).slice(0, 900)); if (!cond) process.exitCode = 1; };
+const MAC = process.platform === "darwin", CMD = MAC ? 4 : 2, SAYS = { b: "toggleBold", End: "moveToEndOfLine" };        // Cmd on a Mac; its keys reach the text as named commands
 const url = py("print(helper.start(b))");
 const b = await open(url + "#brain");
 const type = async s => { await b.send("Input.insertText", { text: s }); };
-const key = async (k, mod = 0, code) => { const m = { Enter: 13, Escape: 27, Backspace: 8, Tab: 9, End: 35, Home: 36 }; const p = { key: k, code: code || k, windowsVirtualKeyCode: m[k] || k.toUpperCase().charCodeAt(0), modifiers: mod };
+const key = async (k, mod = 0, code) => { const m = { Enter: 13, Escape: 27, Backspace: 8, Tab: 9, End: 35, Home: 36 }; const p = { key: k, code: code || k, windowsVirtualKeyCode: m[k] || k.toUpperCase().charCodeAt(0), modifiers: mod, ...(MAC && SAYS[k] ? { commands: [SAYS[k]] } : {}) };
   await b.send("Input.dispatchKeyEvent", { type: k === "Enter" ? "keyDown" : "rawKeyDown", ...p, ...(k === "Enter" ? { text: "\r" } : k.length === 1 && !mod ? { type: "keyDown", text: k } : {}) }); await b.send("Input.dispatchKeyEvent", { type: "keyUp", ...p }); await wait(30); };
 const click = async sel => { const r = JSON.parse(await b.run(`(()=>{const e=${sel};e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return JSON.stringify([r.x+Math.min(r.width/2,60),r.y+r.height/2])})()`)); for (const t of ["mousePressed", "mouseReleased"]) await b.send("Input.dispatchMouseEvent", { type: t, x: r[0], y: r[1], button: "left", clickCount: 1 }); await wait(80); };
 const until = async (expr, ms = 9000) => { for (let i = 0; i < ms / 100; i++) { try { if (await b.run(expr)) return true; } catch {} await wait(100); } return false; };
@@ -36,12 +37,12 @@ try {
   await key("Enter"); await type("What it needs"); await b.run(`[...document.querySelectorAll('.tools-row .btn')].find(x=>x.textContent==='Heading').click()`);
   await key("End"); await key("Enter"); await b.run(`[...document.querySelectorAll('.tools-row .btn')].find(x=>x.textContent==='Checklist').click()`);
   await type("A lamp"); await key("Enter"); await type("Two cushions"); await key("Enter"); await key("Enter"); await type("Ask ");
-  await key("b", 2, "KeyB"); await type("Ana"); await key("b", 2, "KeyB"); await type(" about the shelf.");
+  await key("b", CMD, "KeyB"); await type("Ana"); await key("b", CMD, "KeyB"); await type(" about the shelf.");
   const mid = await b.run(`toText($('.edit-text'))`);
   await b.run(`{const li=$('.edit-text li.task'),r=li.getBoundingClientRect(); li.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true,clientX:r.left-12,clientY:r.top+8}))}; 1`);
   await b.run(`$('.edit-title').value="A reading corner"; $('.fields select').value=D.areas[0].id; 1`);
   await b.shot(H + "/e3.png");
-  await key("s", 2, "KeyS"); await loaded();
+  await key("s", CMD, "KeyS"); await loaded();
   ok("saved", await until(`$('.toast')?.textContent.includes('Saved')`), await b.run(`$('.sheet .warn')?.textContent`));
   const t = file("ideas", "reading corner") || "";
   ok("title in the file", /title: A reading corner/.test(t) && t.includes("# A reading corner\n"), t);

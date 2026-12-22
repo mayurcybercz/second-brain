@@ -5,7 +5,7 @@ const srv = spawn(PY, [D + "/pc_phone.py", B, port, out], { env: { ...process.en
 const pc = await new Promise(r => { let s = ""; srv.stdout.on("data", d => { s += d; const m = /http\S+/.exec(s); if (m) r(m[0]); }); }); const U = `http://127.0.0.1:${out}/`;
 const post = (w, x) => fetch(pc + w, { method: "POST", headers: { "Content-Type": "application/json", Origin: new URL(pc).origin }, body: JSON.stringify(x) }).then(r => r.json()), sw = x => fetch(U + "__" + x);
 const ok = (n, c, x = "") => console.log((c ? "ok   " : "FAIL ") + n, c ? "" : String(x).slice(0, 500)); let b;
-const stop = setTimeout(() => { console.log("STOPPED: too long"); srv.kill(); process.exit(1); }, 82000);
+const stop = setTimeout(() => { console.log("STOPPED: too long"); srv.kill(); process.exit(1); }, 170000);
 const until = async (e, ms = 14000) => { for (let i = 0; i < ms / 120; i++) { try { if (typeof e === "function" ? await e() : await b.run(e)) return true; } catch {} await wait(120); } return false; };
 const files = () => ["days", "inbox", "ideas", "worklists", "notes"].flatMap(f => existsSync(`${B}/${f}`) ? readdirSync(`${B}/${f}`).filter(x => x.endsWith(".md") && x[0] !== "_").map(x => readFileSync(`${B}/${f}/${x}`, "utf8")) : []).join("\n"), count = w => files().split(w).length - 1;
 const kept = `await (async()=>{const d=await new Promise((ok,no)=>{const r=indexedDB.open('second-brain',1);r.onsuccess=()=>ok(r.result);r.onerror=no;});const g=n=>new Promise(ok=>{const r=d.transaction(n).objectStore(n).getAll();r.onsuccess=()=>ok(r.result);});const x=JSON.stringify([await g('copy'),await g('waiting')]);d.close();return x;})()`;

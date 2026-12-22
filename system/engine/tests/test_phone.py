@@ -76,7 +76,7 @@ class PhoneBase(test_helper_ai.SlowBase):
         self.note("inbox/raw.md", "c-hid", "capture", "raw hidden", "zqbody and more")
         self.post("click", {"id": "1", "do": "add", "text": "water the plants", "date": self.today})
         self.post("click", {"id": "2", "do": "add", "text": "zqtask #private", "date": self.today})
-        day = next(self.root.glob("days/*.md"))
+        day = self.root / f"days/{self.today}.md"
         day.write_text(day.read_text(encoding="utf-8").replace("## Log\n", "## Log\n\n- 09:00 zqlog felt low\n"), encoding="utf-8", newline="\n")
         self.assertIn("zqlog", day.read_text(encoding="utf-8"))
         v = Vault(self.brain)

@@ -4,7 +4,7 @@ const D = import.meta.dirname, H = process.env.BRAIN_CHECKS, [, , name, port, ou
 const srv = spawn(PY, [D + "/pc_phone.py", B, port, out], { env: { ...process.env, PYTHONIOENCODING: "utf-8" } }); srv.stderr.on("data", d => console.log(String(d).slice(0, 600)));
 const pc = await new Promise(r => { let s = ""; srv.stdout.on("data", d => { s += d; const m = /http\S+/.exec(s); if (m) r(m[0]); }); }); const ok = (n, c, x = "") => console.log((c ? "ok   " : "FAIL ") + n, c ? "" : String(x).slice(0, 500)); let b;
 const post = (w, x) => fetch(pc + w, { method: "POST", headers: { "Content-Type": "application/json", Origin: new URL(pc).origin }, body: JSON.stringify(x) }).then(r => r.json());
-const stop = setTimeout(() => { console.log("STOPPED: too long"); srv.kill(); process.exit(1); }, 70000);
+const stop = setTimeout(() => { console.log("STOPPED: too long"); srv.kill(); process.exit(1); }, 150000);
 const until = async (e, ms = 12000) => { for (let i = 0; i < ms / 100; i++) { try { if (await b.run(e)) return true; } catch {} await wait(100); } return false; };
 const fill = (n, o, t) => b.run(`(()=>{const f=$('.habitadd');f.querySelector('input[type=text]').value=${JSON.stringify(n)};const s=f.querySelector('select');s.value=${JSON.stringify(o)};s.dispatchEvent(new Event('change'));if(${JSON.stringify(t || "")})f.querySelector('input[type=time]').value=${JSON.stringify(t || "")};})()`);
 const plus = "$('button[aria-label=\"Add a habit\"]')", file = n => readdirSync(B + "/habits").filter(f => f.includes(n)).map(f => readFileSync(B + "/habits/" + f, "utf8"))[0] || "";

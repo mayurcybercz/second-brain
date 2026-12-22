@@ -153,7 +153,7 @@ class Backup(Base):
 
     def test_a_demo_never_copies_the_folder_above_it(self):
         (self.project / "DESIGN.md").unlink()
-        self.assertEqual(backup.project_of(self.brain), self.root)
+        self.assertEqual(backup.project_of(self.brain), self.root.resolve())
 
     def test_the_command(self):
         backup.set_password(self.brain, PASSWORD)

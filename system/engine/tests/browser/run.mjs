@@ -1,5 +1,5 @@
 // The page and the phone, clicked through in a real Chrome, on practice brains in a temporary folder.
-//   node run.mjs            all of them, three to six at a time
+//   node run.mjs            all of them, two to six at a time
 //   node run.mjs phone pin  only these
 // Needs Node 22 or newer, Chrome (or CHROME=path) and Python. Never touches your own brain.
 import { PY } from "./chrome.mjs"; import { execFileSync, spawn } from "node:child_process"; import { mkdirSync, mkdtempSync, rmSync } from "node:fs"; import { cpus, tmpdir } from "node:os"; import { join } from "node:path";
@@ -13,7 +13,7 @@ function one(name) {
   const args = [D + "/" + script + ".mjs", brain, ...Array.from({ length: needs === "demo" ? 0 : needs }, () => String(port++)), ...(more ? [more] : [])];
   return new Promise(done => {
     const p = spawn("node", args, { env, cwd: home }); let out = ""; p.stdout.on("data", d => out += d); p.stderr.on("data", d => out += d);
-    const late = setTimeout(() => p.kill(), 150000);
+    const late = setTimeout(() => p.kill(), 200000);
     p.on("close", () => {
       clearTimeout(late); const lines = out.split("\n"), ok = lines.filter(l => l.startsWith("ok")).length, no = lines.filter(l => l && !l.startsWith("ok") && !l.startsWith("     ")); total += ok;
       const good = ok >= count && !lines.some(l => /^(FAIL|STOPPED)/.test(l)); if (!good) bad++;
@@ -21,7 +21,7 @@ function one(name) {
     });
   });
 }
-const queue = [...list]; await Promise.all(Array.from({ length: Math.max(3, Math.min(6, cpus().length >> 2)) }).map(async () => { while (queue.length) await one(queue.shift()); }));
+const queue = [...list]; await Promise.all(Array.from({ length: cpus().length < 6 ? 2 : Math.max(3, Math.min(6, cpus().length >> 2)) }).map(async () => { while (queue.length) await one(queue.shift()); }));
 console.log(bad ? `${bad} of ${list.length} need a look. Their brains and pictures: ${home}` : `all ${total} checks are fine`);
 if (!bad) try { rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }); } catch { /* something still holds a file; it is only a temporary folder */ }
 process.exit(bad ? 1 : 0);
