@@ -24,7 +24,7 @@ You need [Python](https://www.python.org/downloads/) 3.10 or newer, and best als
 **Windows** (in PowerShell; every `./brain` further down is `.\brain.cmd` for you)
 
 ```powershell
-git clone <address of this repository> my-brain
+git clone https://github.com/mayurcybercz/second-brain.git my-brain
 cd my-brain
 py -m pip install -r requirements.txt
 .\brain.cmd example ..\example-brain
@@ -34,7 +34,7 @@ py -m pip install -r requirements.txt
 **macOS and Linux**
 
 ```bash
-git clone <address of this repository> my-brain
+git clone https://github.com/mayurcybercz/second-brain.git my-brain
 cd my-brain
 python3 -m pip install -r requirements.txt     # if it refuses: python3 -m venv .venv && . .venv/bin/activate, then again
 ./brain example ../example-brain

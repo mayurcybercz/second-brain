@@ -171,7 +171,7 @@ def check(brain, data) -> int:
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--out", default=str(HERE / "out" / "index.html"))
-    ap.add_argument("--repo", default="", help="the address of the public repository, for the link at the end")
+    ap.add_argument("--repo", default="https://github.com/mayurcybercz/second-brain", help="the address of the public repository, for the link at the end")
     ap.add_argument("--check", action="store_true")
     a = ap.parse_args()
     with tempfile.TemporaryDirectory(prefix="brain-guide-", ignore_cleanup_errors=True) as tmp:
