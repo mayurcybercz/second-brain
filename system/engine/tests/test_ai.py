@@ -6,6 +6,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 from unittest import mock
 
 from test_organize import NOW, Base
@@ -272,7 +273,12 @@ class Transport(Base):
                 seen.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
                 self.reply({"message": {"content": "<think>hm</think>{\"a\": 2}"}})
 
-        server = HTTPServer(("127.0.0.1", 0), Ollama)
+        class Quick(HTTPServer):
+            def server_bind(self):                    # without asking the network for this computer's name: slow on a Mac
+                TCPServer.server_bind(self)
+                self.server_name, self.server_port = self.server_address[:2]
+
+        server = Quick(("127.0.0.1", 0), Ollama)
         threading.Thread(target=server.serve_forever, daemon=True).start()
         try:
             where = {"address": f"http://127.0.0.1:{server.server_address[1]}"}

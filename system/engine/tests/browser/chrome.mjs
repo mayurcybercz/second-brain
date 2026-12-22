@@ -32,7 +32,8 @@ export async function open(url, { width = 1366, height = 768, dark = false } = {
   const send = (method, params = {}) => new Promise(r => { wait.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   await send("Page.enable"); await send("Runtime.enable"); await send("Log.enable");
   await send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
-  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }] });
+  await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: dark ? "dark" : "light" }, { name: "prefers-reduced-motion", value: process.env.CALM ? "reduce" : "no-preference" }] });
+  if (process.env.SLOW) await send("Emulation.setCPUThrottlingRate", { rate: +process.env.SLOW });        // SLOW=6 node run.mjs: like a slow computer
   const go = async u => { await send("Page.navigate", { url: u }); await new Promise(r => setTimeout(r, 900)); };
   await go(url);
   return {

@@ -544,4 +544,6 @@ button.tickbox::after{content:"";position:absolute;inset:-8px}
 @keyframes no{25%{transform:translateX(-7px)}50%{transform:translateX(6px)}75%{transform:translateX(-3px)}}
 /* calm: nothing moves by itself, and what answers you does so at once */
 :root[data-calm] *,:root[data-calm] *::before,:root[data-calm] *::after{animation:none!important;transition-duration:1ms!important;transition-delay:0s!important}
+/* the note is there at once: while it is still turning visible it cannot take the focus, and Escape would close what is behind it */
+:root[data-calm] .reader{transition:none!important}
 @media print{#stage,.top,.reader .x,.tools{display:none}}

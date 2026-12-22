@@ -172,7 +172,8 @@ function refresh() {
   main.replaceChildren(VIEWS[view]());
   for (const [k, top] of tops) { const e = $(`[data-scroll="${CSS.escape(k)}"]`, main); if (e) e.scrollTop = top; }
   scrollTo(0, y); stage();
-  if (reader.classList.contains("open") && reader.dataset.id) { const top = reader.scrollTop; openNote(reader.dataset.id, true, true); reader.scrollTop = top; }
+  // never over an open editor: news can arrive while you type, and what you typed is only there
+  if (reader.classList.contains("open") && reader.dataset.id && !editing) { const top = reader.scrollTop; openNote(reader.dataset.id, true, true); reader.scrollTop = top; }
   const again = key && document.querySelector(`[data-key="${CSS.escape(key)}"]`);
   if (again) { again.focus({ preventScroll: true }); if (typing) again.value = typing; }
 }

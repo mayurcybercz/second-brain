@@ -56,6 +56,7 @@ try {
   await b.run(`$('.acts .btn').click()`); await until("!!editing"); await type("Mine. ");
   const f = readdirSync(B + "/ideas").map(x => `${B}/ideas/${x}`).find(x => readFileSync(x, "utf8").includes("# A reading corner")); writeFileSync(f, readFileSync(f, "utf8").replace("Ask **Ana**", "Ask **Tom**"));
   await wait(5000); ok("an outside change does not throw away what you are typing", await b.run(`!!editing && $('.edit-text').textContent.includes('Mine.')`));
+  await b.run("await again();1"); ok("nor does news that was already on its way", await b.run(`!!editing && $('.edit-text')?.textContent.includes('Mine.')`));
   await b.run(`window.confirm=()=>false; location.hash='brain'; 1`); await wait(300); ok("leaving asks first", await b.run(`!!editing && location.hash.startsWith('#note/')`));
   await b.run(`editing.save()`); await until(`!!$(".sheet .warn .btn")`);
   ok("says it changed elsewhere, keeps your text", (await b.run(`$('.sheet .warn').textContent`)).includes("another program") && readFileSync(f, "utf8").includes("Tom"));

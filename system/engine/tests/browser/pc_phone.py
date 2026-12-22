@@ -3,6 +3,7 @@ GET /__off and /__on switch the "PC" off and on; /__fail makes the computer take
 import http.client, json, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
+from socketserver import TCPServer
 E = Path(__file__).resolve().parents[4]; sys.path.insert(0, str(E / "system/engine"))
 from brain import ai, change, classify, demo, helper, phone, privacy
 from brain.config import Brain
@@ -53,5 +54,7 @@ class Link(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(data)
     do_GET = do_POST = go
 mk = lambda: Brain(B)
-link = ThreadingHTTPServer(("127.0.0.1", out), Link); link.daemon_threads = True; threading.Thread(target=link.serve_forever, daemon=True).start()
+class Net(ThreadingHTTPServer):
+    def server_bind(self): TCPServer.server_bind(self); self.server_name, self.server_port = self.server_address[:2]      # without asking the network for this computer's name: slow on a Mac
+link = Net(("127.0.0.1", out), Link); link.daemon_threads = True; threading.Thread(target=link.serve_forever, daemon=True).start()
 print(helper.address(helper.settings(mk())), flush=True); helper.serve(mk, tick=3)
