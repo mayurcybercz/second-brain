@@ -19,7 +19,9 @@ try {
   ok("no backup yet: said on top, with a button", await b.run(`/no backup yet/.test($('.daily .side').firstChild.textContent) && !!$('.daily .note .btn')`), await b.run("$('.daily .side').firstChild.textContent"));
   await b.shot(H + "/q1.png");
   await b.run(`$('.daily .note .btn').click()`);
-  ok("backs up and says so", await until(`/Backed up/.test($('.toast')?.textContent||'')`), await b.run(`$('.toast')?.textContent`));
+  // a slow computer may need long for the first backup: wait for the answer, whichever it is, and pass it on
+  const asked = Date.now(), answered = await until(`/backed up|last backup/i.test($('.toast')?.textContent||'')`, 90000), said = answered ? await b.run(`$('.toast').textContent`) : "no answer";
+  ok("backs up and says so", /^Backed up/.test(said), `after ${Math.round((Date.now() - asked) / 1000)} s: ${said}`);
   ok("the line moves to the foot", await b.run(`/Last backup: today at \\d\\d:\\d\\d/.test($('.keep')?.textContent||'') && !$('.daily .note')`), await b.run("$('.keep')?.textContent"));
   ok("the locked file is there", readdirSync(B + "-drive").some(f => /^brain-.*gpg$/.test(f)));
   // search, unchanged for words

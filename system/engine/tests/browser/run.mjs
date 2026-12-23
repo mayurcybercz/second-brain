@@ -18,7 +18,7 @@ function one(name) {
       clearTimeout(late); const lines = out.split("\n"), ok = lines.filter(l => l.startsWith("ok")).length, no = lines.filter(l => l && !l.startsWith("ok") && !l.startsWith("     ")); total += ok;
       const good = ok >= count && !lines.some(l => /^(FAIL|STOPPED)/.test(l)); if (!good) bad++;
       console.log(`${good ? "ok  " : "FAIL"} ${name.padEnd(10)} ${ok} of ${count} checks, ${Math.round((Date.now() - t) / 1000)} s${good ? "" : "\n       " + no.slice(0, 6).map(l => l.slice(0, 300)).join("\n       ")}`);
-      if (!good && process.env.GITHUB_ACTIONS) console.log(`::error title=${name}, ${ok} of ${count}::${no.slice(0, 6).map(l => l.slice(0, 300)).join("\n").replaceAll("%", "%25").replaceAll("\n", "%0A") || "stopped without a word"}`);      // shown on the run's page, also to people who are not signed in
+      if (!good && process.env.GITHUB_ACTIONS) console.log(`::error title=${name}%3A ${ok} of ${count}::${no.slice(0, 6).map(l => l.slice(0, 300)).join("\n").replaceAll("%", "%25").replaceAll("\n", "%0A") || "stopped without a word"}`);      // shown on the run's page, also to people who are not signed in
       done();
     });
   });
