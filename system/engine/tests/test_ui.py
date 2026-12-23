@@ -50,6 +50,15 @@ class Page(Base):
         self.assertEqual(next(x for x in d["nodes"] if x["id"] == "n-1")["area"], "a-1")
         self.assertEqual(d["areas"][0]["scene"], "money")
 
+    def test_day_pages_do_not_pile_up_in_what_links_here(self):
+        self.put("habits/run.md", "h-1", "habit")
+        self.put("notes/b.md", "n-2", "note", body="see [[habits/run|the run]]")
+        for d in ("2026-12-11", "2026-12-12"):
+            self.put(f"days/{d}.md", f"d-{d}", "day", f"date: {d}\n", "## Habits\n- [x] [[habits/run|Run]]")
+        n = {x["id"]: x for x in self.page()[1]["nodes"]}
+        self.assertEqual([i for i, _ in n["h-1"]["back"]], ["n-2"])
+        self.assertEqual([i for i, _ in n["d-2026-12-11"]["out"]], ["h-1"])         # the day page still leads to its habits
+
 
 if __name__ == "__main__":
     unittest.main()

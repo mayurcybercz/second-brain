@@ -437,7 +437,7 @@ class Phone(PhoneBase):
         full["surprise"] = "zqnew"
         for n in full["nodes"]:
             n["surprise"] = "zqnew"
-        full["backup"]["folder"] = full["day"]["surprise"] = full["waiting"]["surprise"] = "zqnew"
+        full["backup"]["folder"] = full["live"]["surprise"] = full["day"]["surprise"] = full["waiting"]["surprise"] = "zqnew"
         full["nodes"].append({"id": "n-gone", "title": "x", "body": "zqnew", "type": "note"})        # not in the files any more
         self.assertClean(json.dumps(phone.trim(full, vault)))
 
@@ -494,6 +494,21 @@ class Phone(PhoneBase):
         self.note("worklists/shop.md", "w-shop", "worklist", "Shop", "- [ ] milk\n- [ ] bread")
         r = self.ask("click", {"id": "t2", "do": "tick", "node": "w-shop", "text": "milk", "date": self.today, "state": "done"})
         self.assertTrue(self.ask("edit", {"id": "e1", "node": "w-shop", "was": r["hash"], "title": "Shop", "text": "- [x] milk\n- [ ] butter", "set": {}})["ok"])
+
+    def test_a_click_says_which_version_it_made_of_which(self):
+        self.cookie = self.connect()            # an edit that waited behind the click carries on from there
+        self.note("worklists/shop.md", "w-shop", "worklist", "Shop", "- [ ] milk\n- [ ] bread")
+        was = next(x for x in self.ask("data")["data"]["nodes"] if x["id"] == "w-shop")["was"]
+        r = self.ask("click", {"id": "p2", "do": "tick", "node": "w-shop", "text": "milk", "date": self.today, "state": "done"})
+        self.assertEqual(r["from"], was)
+        self.assertNotEqual(r["hash"], was)
+        self.assertEqual(r["hash"], self.ask("note/w-shop")["note"]["was"])
+
+    def test_pictures_can_be_shared_to_the_app(self):
+        from brain import ui
+        share = ui.MANIFEST["share_target"]
+        self.assertEqual((share["method"], share["enctype"]), ("POST", "multipart/form-data"))
+        self.assertEqual(share["params"]["files"], [{"name": "pics", "accept": ["image/*"]}])
 
     def test_only_open_notes_can_be_changed_without_the_pc(self):
         self.secrets()

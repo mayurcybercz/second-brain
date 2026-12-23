@@ -5,6 +5,7 @@
 
 The notes are plain files in system/example/. A date there is written as days from
 today (`@-12`, `@6 10:30`), and days.yaml says what was ticked, logged and added.
+The pictures in system/example/pictures/ are drawn, not photographed.
 """
 from __future__ import annotations
 
@@ -19,6 +20,7 @@ from .util import Clock, dump_yaml, load_yaml, slugify, text_hash
 
 HOME = "system/example"
 WHEN = re.compile(r"'@(-?\d+)(?: (\d\d):(\d\d))?'|(?<=due:)@(-?\d+)|(?<=done:)@(-?\d+)")
+SPOKEN = re.compile(r"(?<=Picture, )@(-?\d+)")          # the title of a picture without words is the day it came in
 MARK = {"x": "x", "-": "-", ".": " "}
 
 
@@ -52,7 +54,7 @@ def build(target: Path, source_root: Path, now: datetime | None = None, git: boo
 
     bodies = {}
     for p in sorted(source.glob("*/*.md")):
-        text = WHEN.sub(fresh, p.read_text(encoding="utf-8"))
+        text = SPOKEN.sub(lambda m: f"{day(int(m[1])).day} {day(int(m[1])):%B %Y}", WHEN.sub(fresh, p.read_text(encoding="utf-8")))
         name = p.name
         if p.parent.name == "inbox":                    # captures are named after the moment they were written
             made = re.search(r"^created: '(\S+)T(\d\d):(\d\d)", text, re.M)
@@ -61,6 +63,8 @@ def build(target: Path, source_root: Path, now: datetime | None = None, git: boo
         head, _, body = text[4:].partition("\n---\n")
         fm = load_yaml(head)
         bodies[fm["id"]] = (fm, body, f"{p.parent.name}/{p.stem}")
+
+    shutil.copytree(source / "pictures", target / "pictures", dirs_exist_ok=True)
 
     days = load_yaml((source / "days.yaml").read_text(encoding="utf-8"))
 

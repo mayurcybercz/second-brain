@@ -53,7 +53,8 @@ WARN_AFTER = 3                      # days without a copy before the page says s
 # rebuilt by the engine, or private to this computer
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
 SKIP_FILES = {"derived/brain.html", "system/state/helper.json", "system/state/helper.log", "system/state/writer.lock",
-              "system/state/backup.key", "system/state/backup.json", "system/state/phone.json", "system/state/ask.json", "system/state/ai.json"}
+              "system/state/backup.key", "system/state/backup.json", "system/state/phone.json", "system/state/ask.json", "system/state/ai.json",
+              "system/state/live.json", "system/state/live.lock", "system/state/helper.lock"}
 # these change on every run without the owner's words changing
 NOISE = ("derived/", "system/state/", "system/log/", "system/health/")
 

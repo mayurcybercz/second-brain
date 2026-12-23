@@ -14,6 +14,7 @@ links:
     to: x-shop
   - rel: about
     to: x-i-clay
+pictures: [2026-12-01-937997a201ae.webp]
 ---
 
 # Glaze recipes that worked

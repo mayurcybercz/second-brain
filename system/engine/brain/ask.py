@@ -21,7 +21,7 @@ import re
 import threading
 from collections import Counter
 
-from . import ai, privacy
+from . import ai, pictures, privacy
 from .taxonomy import stem
 from .util import text_hash
 
@@ -82,7 +82,7 @@ def passages(vault) -> list[dict]:
     from .ui import clean_body
     out = []
     for n in vault.live():
-        if n.type in ("capture", "area") or n.archived:
+        if n.type in ("capture", "area") or n.archived or pictures.wordless(n):
             continue
         shut = privacy.closed(vault, n)
         facts = [f"{k}: {n.fm[k]}" for k in ("target_date", "deadline", "when", "recurrence", "cue", "question") if n.fm.get(k)]

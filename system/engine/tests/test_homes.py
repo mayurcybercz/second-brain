@@ -17,8 +17,8 @@ class Homes(Base):
     def note(self, folder, name, typ, title, body, more=""):
         status = self.brain.by_type[typ].initial_status
         (self.root / folder / f"{name}.md").write_text(
-            f"---\nid: {name}\ntype: {typ}\ntitle: {title}\nstatus: {status}\ncreated: 2026-12-01T10:00:00+05:30\n"
-            f"updated: 2026-12-01T10:00:00+05:30\nauthor: human\n{more}---\n\n# {title}\n\n{body}", encoding="utf-8")
+            f"---\nid: {name}\ntype: {typ}\ntitle: {title}\nstatus: {status}\ncreated: 2026-12-01T10:00:00+00:00\n"
+            f"updated: 2026-12-01T10:00:00+00:00\nauthor: human\n{more}---\n\n# {title}\n\n{body}", encoding="utf-8")
         return name
 
     def body(self, nid):

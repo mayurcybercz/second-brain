@@ -48,6 +48,9 @@ class Backup(Base):
         backup.set_password(self.brain, PASSWORD)
         (self.root / "system/state/helper.json").write_text('{"key": "secret-address"}', encoding="utf-8")
         (self.root / "notes" / "new.md").write_text("not in git yet\n", encoding="utf-8")
+        (self.root / ".gitignore").write_text("pictures/\n", encoding="utf-8")       # as in a real brain: the copy is all there is of them
+        (self.root / "pictures").mkdir(exist_ok=True)
+        (self.root / "pictures" / "2026-12-12-0f3a9c41d2e7.webp").write_bytes(b"RIFF\x00\x01picture")
         r = self.make()
         locked = self.drive / "brain-2026-12-12.gpg"
         self.assertTrue(r["made"])
@@ -59,6 +62,7 @@ class Backup(Base):
         self.assertEqual((back / "docs/plan.md").read_text(encoding="utf-8"), "the plan\n")
         self.assertEqual((out["root"] / "notes/café.md").read_bytes(), (self.root / "notes/café.md").read_bytes())
         self.assertTrue((out["root"] / "notes/new.md").exists())
+        self.assertEqual((out["root"] / "pictures/2026-12-12-0f3a9c41d2e7.webp").read_bytes(), b"RIFF\x00\x01picture")
         for private in ("helper.json", "backup.key", "backup.json"):
             self.assertFalse((out["root"] / "system/state" / private).exists(), private)
         git = lambda *a: subprocess.run(["git", *a], cwd=out["root"], capture_output=True, text=True).stdout

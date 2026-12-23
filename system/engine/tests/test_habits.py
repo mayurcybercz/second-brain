@@ -53,13 +53,18 @@ class Creating(Base):
 
 class Streaks(unittest.TestCase):
     """d done, m missed, s skipped, - no page or not due; the last letter is today."""
-    def run_of(self, marks, per_week=None, done=None):
+    def stats(self, marks, per_week=None):
         today = NOW.date()          # a Saturday
         names = {"d": "done", "m": "missed", "s": "skipped", "p": "pending"}
         recs = [habits.Record(today - timedelta(days=len(marks) - 1 - i), names[c]) for i, c in enumerate(marks) if c != "-"]
-        s = habits.Stats(node=None, records=recs, long=recs, per_week=per_week, timed=False, day_n=len(marks))
-        r = habits.streak(s, today, done)
+        return habits.Stats(node=None, records=recs, long=recs, per_week=per_week, timed=False, day_n=len(marks))
+
+    def run_of(self, marks, per_week=None, done=None):
+        r = habits.streak(self.stats(marks, per_week), NOW.date(), done)
         return r["now"], r["best"]
+
+    def told(self, marks, per_week=None, done=None):
+        return habits.history(self.stats(marks, per_week), NOW.date(), done)
 
     def test_days(self):
         self.assertEqual(self.run_of("dddp"), (3, 3))
@@ -77,6 +82,28 @@ class Streaks(unittest.TestCase):
         self.assertEqual(self.run_of(full + full + short + "mmmmmp", 4), (0, 2))
         self.assertEqual(self.run_of("mm" + full + "mmmmmp", 4), (1, 1))            # it began on a Saturday
         self.assertEqual(self.run_of(full + "sssssss" + full + "mmmmmp", 4), (2, 2))
+
+    def test_the_longest_ones_with_their_dates(self):
+        ago = lambda n: (NOW.date() - timedelta(days=n)).isoformat()
+        h = self.told("ddddmddsdmdp")
+        self.assertEqual(h["top"], [[4, ago(11), ago(8), False], [3, ago(6), ago(3), False], [1, ago(1), ago(1), True]])      # the skipped day is inside, not counted
+        self.assertEqual(self.told("ddddmddsdmdp", done=True)["top"][2], [2, ago(1), ago(0), True])
+        self.assertEqual(h["share"], 73)                    # 8 of 11: a skipped day counts as due here, as in "8 of last 11"
+        self.assertIn("4 more days and this is your longest streak ever", h["say"])
+        self.assertIn("4 days in a row before", self.told("ddddmp")["say"])
+        self.assertIn("first day starts now", self.told("p")["say"])
+        week = self.told("ddddddd" * 2 + "mmmmmmm" + "ddddddd" + "mmmmmp", 4)
+        self.assertEqual([r[0] for r in week["top"]], [2, 1]); self.assertEqual(week["low"], None)
+
+    def test_the_weekday_that_fails(self):
+        h = self.told(("ddddddm" * 6)[:-1] + "p")           # ends on a Saturday: the last letter of each seven is one too
+        self.assertEqual((h["low"], h["week"][5]), (5, 0))
+        self.assertTrue(h["say"].startswith("Saturdays are the weak spot."), h["say"]); self.assertEqual(h["week"][0], 100)
+        self.assertEqual(self.told("ddddddp")["week"], [])      # a week says nothing about weekdays yet
+
+    def test_the_days_as_letters(self):
+        self.assertEqual(habits.ribbon(self.stats("ddm-sdp"), NOW.date()), "ddm.sdp")
+        self.assertEqual(len(habits.ribbon(self.stats("d" * 600), NOW.date())), 401)
 
 
 class InFocus(Base):

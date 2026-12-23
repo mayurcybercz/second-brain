@@ -5,13 +5,13 @@ import shutil
 import subprocess
 import tempfile
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from test_organize import ROOT
 
-from brain import cli, example
+from brain import cli, example, pictures
 from brain.config import Brain
 from brain.lint import lint
 from brain.organize import ROOT_DOCS
@@ -45,6 +45,10 @@ class Example(unittest.TestCase):
             today = next(n for n in live if n.type == "day" and n.status == "open")
             self.assertEqual(today.title, f"{now:%a %d %b %Y}")
             self.assertNotRegex("".join(n.body + str(n.fm) for n in live), r"@-?\d")
+            with_pictures = [n for n in live if pictures.named(n)]
+            self.assertGreater(len(with_pictures), 9)
+            self.assertTrue(all(pictures.of(brain, n) for n in with_pictures))
+            self.assertEqual([n.title for n in live if pictures.wordless(n)], [f"Picture, {(now - timedelta(days=2)).day} {now - timedelta(days=2):%B %Y}"])
 
     def test_the_command_writes_it_and_never_into_a_used_folder(self):
         out = io.StringIO()

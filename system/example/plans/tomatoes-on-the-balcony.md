@@ -7,12 +7,13 @@ category: home
 tags:
   - garden
 created: '@-25 09:00'
-updated: '@-6 18:30'
+updated: '@-18 18:30'
 author: human
 links:
   - rel: serves
     to: x-a-home
 next_action: Buy seed compost
+pictures: [2026-12-01-35a156cd4c81.webp]
 ---
 
 # Tomatoes on the balcony

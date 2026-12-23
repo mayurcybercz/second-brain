@@ -65,6 +65,10 @@ def approvals(brain, props, before, spare: Path) -> dict:
     return out
 
 
+def webp(path) -> str:
+    return "data:image/webp;base64," + base64.b64encode(path.read_bytes()).decode()
+
+
 def plain_rx(p) -> str:
     """A pattern as JavaScript reads it."""
     return re.sub(r"\(\?-i:", "(?:", p.pattern if hasattr(p, "pattern") else p)
@@ -111,6 +115,7 @@ def kit(brain, spare: Path) -> dict:
                     "skip": plain_rx(days.CHECKIN_SKIP), "end": plain_rx(days.CLAUSE_END), "not": plain_rx(days.NOT_CHECKIN)},
         "private": [[why, plain_rx(p)] for why, p in privacy.RULES], "say": edits.KIND,
         "approved": approvals(brain, model["waiting"]["props"], model, spare),
+        "pictures": {p.name: webp(p) for p in sorted(brain.path("pictures").glob("*.webp")) if not p.stem.endswith("-s")},
     }
 
 
@@ -136,12 +141,15 @@ def assemble(data: dict, repo: str) -> str:
     page = swap(read(PARTS / "page.js"), ('const LIVE = location.protocol.startsWith("http");', "const LIVE = true;"), ("function stage() {\n", "function stage() {\n  if (away()) return;\n"))
     js = lambda s: re.sub(r"</(script)", r"<\\/\1", s, flags=re.I)
     embed = json.dumps(data, ensure_ascii=False, separators=(",", ":")).replace("<", "\\u003c")
-    picture = lambda name: "data:image/webp;base64," + base64.b64encode((HERE / name).read_bytes()).decode()
-    scripts = "\n".join(read(p) for p in (PARTS / "stage.js", HERE / "sorter.js", HERE / "helper.js", PARTS / "island.js", PARTS / "web.js"))
-    sample = f"/* the engine's own page, with a stand-in for its helper */\nfunction openSample(fetch, navigator, confirm, addEventListener, setInterval, away) {{\n{read(PARTS / 'pin.js')}\n{page}\nreturn {{ refresh, look }};\n}}"
+    pics = swap(read(PARTS / "pictures.js"), ('(PHONE ? "/picture/" : "picture/") + (small ? smallOf(name) : name)', "sampled(name)"),
+                ("(PHONE ? { sizes: pics.map(p => [p.w, p.h]) } : {})", "{ sizes: pics.map(p => [p.w, p.h]) }"), ('document.addEventListener("paste"', 'addEventListener("paste"'))
+    tree = re.search(r"^function tree\(.*?^}$", read(PARTS / "grove.js"), re.S | re.M)[0]      # the guide draws it too
+    scripts = "\n".join([*(read(p) for p in (PARTS / "stage.js", HERE / "sorter.js", HERE / "helper.js", PARTS / "island.js", PARTS / "web.js")), tree])
+    parts = "\n".join([read(PARTS / "pin.js"), pics, *(read(PARTS / name) for name in ("wall.js", "grove.js", "review.js")), page])
+    sample = f"/* the engine's own page, with a stand-in for its helper */\nfunction openSample(fetch, navigator, confirm, addEventListener, setInterval, away, sampled) {{\n{parts}\nreturn {{ refresh, look }};\n}}"
     out = read(HERE / "guide.html")
     for slot, value in {"SCENES": scenes.symbols() + icons, "SHELL": shell, "CSS": scenes.css() + read(PARTS / "page.css") + read(HERE / "guide.css"),
-                        "PHONE": picture("phone.webp"), "PIN": picture("phone-pin.webp"), "KIT": embed, "THREE": js(read(PARTS / "three.min.js")), "SCRIPT": js(scripts + "\n" + sample + "\n" + read(HERE / "guide.js")),
+                        "PHONE": webp(HERE / "phone.webp"), "PIN": webp(HERE / "phone-pin.webp"), "KIT": embed, "THREE": js(read(PARTS / "three.min.js")), "SCRIPT": js(scripts + "\n" + sample + "\n" + read(HERE / "guide.js")),
                         "REPO": repo}.items():
         assert "{{" + slot + "}}" in out, slot
         out = out.replace("{{" + slot + "}}", value)
@@ -169,7 +177,7 @@ def check(brain, data) -> int:
         n = homes.list_for(vault, c.text, c.category, todo.title, clf.tax) if c.kind == "task" else \
             homes.collection_for(vault, c.collection, kinds[c.collection]) if c.kind == "collection_item" and c.collection in kinds else None
         return [None, n and n.id]
-    script = "const { Sorter } = require(process.argv[1]), { kit, texts } = JSON.parse(require('fs').readFileSync(0, 'utf8')); const notes = kit.model.nodes.map(n => ({ ...n, cat: kit.cat[n.id] })); const s = Sorter(kit, () => notes); console.log(JSON.stringify(texts.map(t => { const c = s.read(t), to = s.named(t); return { ...c, home: to ? [to.what, to.node.id] : [null, c.kind === 'task' ? s.list(c) : c.kind === 'collection_item' ? (kit.collections[c.list] || {}).node || null : null] }; })));"
+    script = "const { Sorter } = require(process.argv[1]), { kit, texts } = JSON.parse(require('fs').readFileSync(0, 'utf8')); const notes = kit.model.nodes.map(n => ({ ...n, body: n.body || '', cat: kit.cat[n.id] })); const s = Sorter(kit, () => notes); console.log(JSON.stringify(texts.map(t => { const c = s.read(t), to = s.named(t); return { ...c, home: to ? [to.what, to.node.id] : [null, c.kind === 'task' ? s.list(c) : c.kind === 'collection_item' ? (kit.collections[c.list] || {}).node || null : null] }; })));"
     r = subprocess.run(["node", "-e", script, str(HERE / "sorter.js")], input=json.dumps({"kit": data, "texts": texts}), capture_output=True, text=True, encoding="utf-8")
     if r.returncode:
         raise SystemExit(r.stderr)
@@ -181,7 +189,20 @@ def check(brain, data) -> int:
             bad += 1
             print(f"differs: {t[:70]!r}\n   engine {x}\n   guide  {y}")
     print(f"{len(texts) - bad} of {len(texts)} sentences find the same place, title and time")
-    return 1 if bad else 0
+    return 1 if bad + check_habits(data) else 0
+
+
+def check_habits(data) -> int:
+    """The record of each habit, counted by the engine and by helper.js."""
+    script = "global.Sorter = require(process.argv[1]).Sorter; const { Helper } = require(process.argv[2]); console.log(JSON.stringify(Helper(JSON.parse(require('fs').readFileSync(0, 'utf8'))).data().day.habits))"
+    r = subprocess.run(["node", "-e", script, str(HERE / "sorter.js"), str(HERE / "helper.js")], input=json.dumps(data), capture_output=True, text=True, encoding="utf-8")
+    if r.returncode:
+        raise SystemExit(r.stderr)
+    bad = [(x["title"], x["run"], x["more"], y["run"], y["more"]) for x, y in zip(data["model"]["day"]["habits"], json.loads(r.stdout)) if (x["run"], x["more"]) != (y["run"], y["more"])]
+    for b in bad:
+        print("counts differently: {}\n   engine {} {}\n   guide  {} {}".format(*b))
+    print(f"{len(data['model']['day']['habits']) - len(bad)} of {len(data['model']['day']['habits'])} habits have the same record")
+    return len(bad)
 
 
 def main():

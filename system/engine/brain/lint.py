@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import PurePosixPath
 
+from . import pictures
 from .graph import Graph, last_touched
 from .schedule import RecurrenceError, parse_rule
 from .taxonomy import Taxonomy
@@ -34,6 +35,7 @@ CODES = {
     "F009": "status not in this compartment's lifecycle",
     "F010": "date or number cannot be read",
     "F011": "field should be a list",
+    "F012": "picture is not there",
     "L001": "wikilink points nowhere",
     "L002": "typed link points nowhere",
     "L003": "typed link uses a name instead of an id",
@@ -222,6 +224,9 @@ class _Ctx:
                 self.add("K002", "info", "A", n, f"Tags {tags} → {canon_tags}.",
                          {"kind": "set_field", "field": "tags", "value": canon_tags})
 
+        for name in (str(x) for x in n.fm.get("pictures") or []) if isinstance(n.fm.get("pictures"), list) else ():
+            if not pictures.file(self.brain, name):
+                self.add("F012", "warning", "C", n, f"The picture {name} is not in pictures/. A backup may still have it.")
         for key, value in list(n.fm.items()):
             spec = self.brain.field_spec(ch, key)
             if not spec or value in (None, ""):
@@ -466,7 +471,7 @@ class _Ctx:
         groups: dict[str, list] = {}
         for n in self.vault.live():
             ch = self.vault.charter(n)
-            if n.archived or ch.raw or ch.temporary or ch.is_terminal(n.status) or n.status == "superseded":
+            if n.archived or ch.raw or ch.temporary or ch.is_terminal(n.status) or n.status == "superseded" or pictures.wordless(n):
                 continue
             groups.setdefault(ch.name, []).append(n)
         for nodes in groups.values():

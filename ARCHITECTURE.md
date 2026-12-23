@@ -1,7 +1,8 @@
 # Architecture: how this brain exists, updates and repairs itself
 
-Version 0.10 (0.8 was the first public one. 0.9: what is there already comes first, section 4. 0.10: private notes on the
-phone without the computer, locked, section 9). Everything here works with plain files and a
+Version 1.1 (0.8 was the first public one. 0.9: what is there already comes first, section 4. 0.10: private notes on the
+phone without the computer, locked, section 9. 1.0: it can look after itself, section 2. 1.1: pictures on notes, habits in detail
+and the weekly review on the page, section 6). Everything here works with plain files and a
 terminal, with any AI or none: the built-in rules are always there underneath. The
 visual page is one more view of those files, never a second place they live. Why it is
 built this way: [PHILOSOPHY.md](PHILOSOPHY.md). "The owner" is you, the person whose
@@ -37,6 +38,7 @@ notes these are.
 | Nodes | you directly; AI via proposals (or directly where the charter says `edit`) | versioned, typed, linked |
 | Derived (`derived/`) | the engine only | disposable; rebuilt every cycle; hand edits saved then replaced |
 | System (`system/`) | you; engine writes logs and state | the rules and the memory of the system itself |
+| Pictures (`pictures/`) | you, by the page or the phone | never changed, never deleted; a note names the ones it shows. Not in git; in every backup, if you make them |
 
 ### Anatomy of a node
 
@@ -132,6 +134,32 @@ meaning, a dropped point or new content. The engine enforces what it can:
 The split of labor follows the research: cheap deterministic detection runs
 every cycle; AI judgment runs weekly on a brief (the "sleep-time" pass); human
 judgment is reserved for meaning.
+
+**By itself** (`live.py`, `./brain live on`). Off until you switch it on, and on Windows only; elsewhere a line in the crontab
+does the same work (README). Windows' Task Scheduler gets two small tasks, for your account only and without administrator rights:
+
+| When | What happens |
+| --- | --- |
+| you sign in | the page's helper starts and stays, so the phone can always reach it. The programs under `live: open:` (Tailscale, Google Drive; none at first) open if they are not open yet. Tailscale waits until the taskbar is there: opened earlier it gives up for good |
+| every half hour | one look, without a window: the helper is started again if it is gone, and whatever is due gets done |
+
+| Due | When |
+| --- | --- |
+| today's page | from 06:00 |
+| the daily cycle | from 21:30. On Saturday the weekly cycle takes its place |
+| a backup | after it, if you set one up (section 8) |
+| a test of the newest backup | with the evening's backup, when the last one is over 30 days old. A copy that does not open is made again |
+
+- **Due stays due.** A computer that was off, a game in front, a drive that is away, a job that failed: the next look finds
+  the same thing still due. Several missed evenings are made up for with one run.
+- **You go first.** Nothing but the helper starts while a game is in front, and the work runs at low priority.
+- **What did not come up at sign-in is tried again.** What you close later stays closed.
+- **One failure never stops the others.** The page says that something did not finish; the reason goes to
+  `system/state/helper.log`, because it can hold words from a note.
+- **It belongs to one computer.** `system/state/live.json` remembers it, outside git and the backups, so a brain put back
+  elsewhere starts out quiet. The tasks carry a mark made from the folder's path: every brain has its own.
+- `./brain live off` takes both tasks away; `./brain live now` does the evening's work at once, started by
+  Windows; `./brain live` says when each part last ran. Times and programs: `live:` in `system/config.yaml`.
 
 ## 3. How it repairs itself
 
@@ -304,7 +332,8 @@ days/2026-12-13.md          type: day · status: open → closed · date: 2026-1
 What "temporary" changes elsewhere: day pages are left out of the classifier's
 corpus (no votes on kind or category), of labelling, category growth and
 splitting, of compartment and area suggestions, of duplicate checks and of
-update matching. The index lists only the latest seven.
+update matching. The index lists only the latest seven. On the page they are not
+listed under *What links here* of a habit or a note: that would only be a list of dates.
 
 ### Habits
 
@@ -338,7 +367,9 @@ proposal, it never sets `established` itself.
 Views: `derived/today.md` (today's habits and routine with status, today's
 events, today's and due tasks, carried tasks), `derived/habits.md` (the
 table, routine adherence, focus, skip reasons), a "Habits: focus here"
-section in `now.md`, and habit, carry and log sections in the weekly review.
+section in `now.md`, habit, carry and log sections in the weekly review, and *Habits* on the
+page (section 6): the streak now and the longest ones with their dates, the share of the last 30
+days, every day of the last months, and how each weekday does.
 
 ## 6. The visual page
 
@@ -352,10 +383,11 @@ holds a copy of every note. How it looks and why: [DESIGN.md](DESIGN.md).
 | Tab | Shows |
 | --- | --- |
 | Daily life | a 3D island with a place for each of five shelves (to-dos, shopping, routines, watch next, scratch); beside it today's tasks, schedule and habits. A starred habit has a tracker: its streak and five weeks |
-| Brain | every life area side by side as an illustrated place, its notes below by kind, goals first. What the area has on Daily life is counted, and unfolds when pressed |
+| Brain | one wall of note cards. A card has the shape of its picture, or is a few lines of text in the colour of its life area; a private one shows its picture and its name, never its words. The buttons on top show one area at a time; what that area has on Daily life is counted there, and unfolds when pressed |
 | Mind map | a living web: a brain of threads in the middle, the life areas around it, every note's title on a label at its area, and threads for the links between notes. Opening an area flies there and lists its notes by kind; closing it, or a note, brings the whole map back |
 | Sync (at the right of the bar) | held proposals, tidies as before and after, judgment calls, the last backup, the connected phones and the PIN |
 
+Two views open from Daily life: *Habits* (*In detail*, or a habit's dots) and *Your week*.
 A reader opens any note over any tab; search covers all titles and text.
 
 What moves is drawn by `page/island.js` and `page/web.js`, one at a time, through one
@@ -369,7 +401,7 @@ Three fields decide where a note shows up. All are optional:
 | --- | --- | --- |
 | `board` | `daily` (used and changed often), `brain` (kept and built on) | the charter's `board:`; daily for days, habits, worklists and schedules |
 | `shelf` | `todos`, `shopping`, `routines`, `watch`, `scratch` | judged from the type and title |
-| `sensitive` | `true` | not set. The title stays readable; the text needs the PIN (section 9), or a click as long as there is no PIN |
+| `sensitive` | `true` | not set. The title stays readable; the text needs the PIN (section 9), or a click as long as there is no PIN. Its pictures show |
 
 **Saving from the page.** Habits are ticked with a + next to each one, tasks are
 added and ticked under Today, a new habit has its own + (it keeps the name and the pace the
@@ -385,7 +417,7 @@ opened as a file may not write to a folder:
 | undo | clicking again appends another line; nothing is ever removed from that file |
 | a change elsewhere | an edit in another program, a command or a new day shows on the open page within seconds, unless you are typing. It takes in the new data (`data`) and draws again; only a newer engine makes it load again |
 | a quiet moment | the helper commits the clicks to git |
-| the page is closed | the helper stops about a minute later, or after 30 minutes without a request. With a phone connected it stays for 12 hours after the last request |
+| the page is closed | the helper stops about a minute later, or after 30 minutes without a request. With a phone connected it stays for 12 hours after the last request. When the brain looks after itself (section 2), it stays until the computer goes off |
 
 The helper and the commands take turns through a write lock (`lock.py`). The
 file `derived/brain.html` on its own is a copy to read.
@@ -416,6 +448,34 @@ spelling in recipes", "remove the note Board games" or "remove duplicates from m
 An ordinary task ("fix the leaking tap") names nothing that is there, so it is simply
 added. Wishes the rules cannot read go to the AI on this computer, never to Claude, because
 private notes are searched too. Captures keep the first words, and so does git.
+
+**Pictures on notes** (`pictures.py`, `page/pictures.js`, `page/wall.js`).
+
+| Step | What happens |
+| --- | --- |
+| it comes in | pasted (Ctrl+V), dropped, chosen, or shared from the phone's gallery. With a note open it goes on that note; otherwise it becomes a card of its own. A life area can have one too |
+| before it is sent | the page makes it smaller (WebP) and makes a small one for the wall. That also drops what a camera writes into it, such as the place |
+| on the computer | the helper looks at the bytes: only a real WebP, JPEG or PNG of a sensible size is taken. It becomes `pictures/<day>-<fingerprint>.webp`, so the same one sent twice is kept once |
+| on the note | `pictures:` in the frontmatter lists them; the first is on top, instead of the drawing of the life area. Another can be put on top or taken off, with Undo. Taking off never deletes the file |
+| of a private note | **they show like any other, on the computer and the phone, and only the words wait for the PIN.** Two kinds stay behind the PIN with their words (`phone.holds`): those on a note that holds a password or the like, and on the phone those on a day page. The engine cannot see what is in a picture: a photo of a document on a private note can be seen |
+| never | to an AI, or into git (it would grow for good; the file never changes, so it needs no history). The backup takes every picture along; without one there is no second copy |
+
+**The weekly review** (`review.py`, `page/review.js`). From Saturday (`live:
+weekly:`, on every system) Daily life offers *Your week* until it is finished, put off, or the next one starts. One
+card at a time: the week in numbers, at most six questions with one-press answers, last something
+old worth another look.
+
+| Asked about | When | Answers |
+| --- | --- | --- |
+| a task (two at most) | moved on three times or more, or three days late | plan it for Monday · keep it · drop it |
+| a plan (two at most) | has not moved for longer than its charter allows (two weeks) | still on it · pause it · drop it |
+| a goal | no plan serves it, or nothing in it changed for long. Not again for four weeks | add a first step for today · yes, it is · pause it · drop it |
+| a habit | the hardest one to keep, under 70% of the last 30 days. Not again for four weeks | keep going · put it in focus · pause it |
+| an interest | cooling off | yes · not right now · let it go |
+
+Every answer is a click like any other, so it is logged, can be taken back (*Change it*) and works on
+the phone without the computer. "Drop" is a state, nothing is deleted. Private notes are never asked about. The registry
+keeps what was answered this week and what stood there before.
 
 **Deciding in Sync** (`proposals.settle`). Each suggestion has three buttons:
 
@@ -495,7 +555,7 @@ brain folder, its complete git history and a fingerprint of every file.
 | it does not pile up | the last 14 stay, and the newest of each month for a year; only files with this exact kind of name are ever removed |
 
 The page shows when the last copy was made, and says so on top when it is more
-than three days old.
+than three days old. When the brain looks after itself, a copy is made every evening (section 2).
 
 ## 9. The phone
 
@@ -517,7 +577,7 @@ A phone is disconnected on the computer, on the phone, or with `./brain phone --
 its copy is wiped at its next contact; until then what is private in it stays locked with the
 PIN. `./brain phone --off` closes the link for all.
 
-**What is private** (`trim`): notes marked `sensitive`, day pages, lines marked `#private`
+**What is private** (`trim`): the words of notes marked `sensitive`, day pages, lines marked `#private`
 and lines with a password or the like are taken out on the computer, before anything is sent.
 The lists of what may be sent are lists of what is allowed, so a new kind of data stays on
 the computer until somebody adds it. What the phone may keep of it for later is locked first; see
@@ -548,7 +608,9 @@ the page, not the files: whoever can open the folder can read them.
 | adding, ticking and changing notes | waits on the phone, visibly, and goes out by itself when the computer is back. A tick from last night finds its task on the new day's page |
 | nothing twice | everything carries its own number; the computer remembers the last 800 |
 | dates | “tomorrow” counts from when it was typed, not from when it arrived |
-| sharing from another app | the page's worker takes it in, with or without a connection |
+| sharing from another app | the page's worker takes it in, with or without a connection. A picture asks which note it belongs to, and waits like everything else |
+| pictures | kept on the phone as they are seen or sent, those of private notes too. On a day page they are kept only locked, and show after the PIN; beside a password they are not kept at all. A new one for either needs the computer, so that it never lies there open |
+| the weekly review | the same cards; the answers wait. The computer tells the phone which version of a note a click made, so a later change to that note is no false alarm |
 | asking, *remove …* and *change …*, suggestions about private notes | need the computer; the page says so |
 
 **Changing a note without the computer.** The copy says which version of each open note
@@ -598,6 +660,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | The helper as a way in | it answers only this computer, at an address with a random key (kept out of git); it checks the Host and the Origin of every request, shares nothing across sites, and knows a short list of requests (click, add, change, edit, decide, ask, back up, phones, PIN), each checked |
 | The phone as a way in, or a lost phone | section 9: the owner's own Tailscale account, a connected phone, the PIN; private text is taken out or locked on the computer before it is sent, and stored on the phone only locked with the PIN; a lost phone is shut out with one click. Tests plant secret words in every private place and fail if one gets through |
 | A hosted AI seeing too much | only `ai.claude` sends anything out, and only text that passed the privacy check or comes from an open note; not checked means not sent; tests fail if private text reaches it |
+| Something that runs by itself goes wrong unseen | off until you switch it on; the page says when it last ran and whether something did not finish; one command switches it off; it can do no more than the same commands by hand |
 | A note that gives an AI orders | the AI has no tools and returns only labels or an answer, which the engine checks; such captures are held and shown to no AI |
 | Losing the computer | locked daily copies in a folder of your choice, proven by opening them |
 | A note that attacks the page | text is embedded as data, built with `textContent`, under a policy that allows only the page's own script, talking only to its helper |
@@ -626,7 +689,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | --- | --- |
 | this folder on the computer | the brain itself: notes, engine, rules, history (git) |
 | the backup folder, if you chose one | locked copies of the whole brain folder and its history (section 8) |
-| the phone | the empty page as an app; a copy of the notes, today's tasks and habits, with what is private in it locked; what still waits for the computer |
+| the phone | the empty page as an app; a copy of the notes, the pictures, today's tasks and habits, with the words of what is private locked; what still waits for the computer |
 | Claude | the brain stores nothing there. It is shown open text for filing and questions, one request at a time (section 7); what Anthropic keeps of a request follows its terms and the owner's privacy settings |
 | Ollama on the computer | the model that reads private text; it keeps nothing |
 
@@ -650,10 +713,12 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | `evolve.py` | Captures that move existing things along. |
 | `edits.py` | The owner adds to the brain, or edits a note, from the visual page. |
 | `change.py` | The owner corrects or removes something by saying so in the Add box. |
+| `pictures.py` | Pictures on notes: what you paste, drop or share. |
 | `clicks.py` | What the owner clicks on the visual page: habits ticked, tasks added, tasks done. |
 | `worklist.py` | Checkbox items inside worklists: parse, stamp done dates, sweep old items. |
 | `days.py` | Day pages: the temporary part of the brain (Constitution, Article 12). |
 | `habits.py` | Habits: how well each one sticks, read from the ticks on day pages. |
+| `review.py` | The weekly review on the page: one question per card, each answered with one press. |
 | `schedule.py` | A tiny, human-writable recurrence language and its expansion. |
 | **Upkeep** | |
 | `lint.py` | Detectors. Each finding says what is wrong and who may fix it. |
@@ -674,6 +739,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | `lockbox.py` | The lock on what is private in the phone's copy, and on changes that come back from it. |
 | `qr.py` | A small QR code maker, for the address the phone scans. Standard library only. |
 | **Around it** | |
+| `live.py` | Looking after itself: the two Windows tasks, what is due, and what happens when something fails. |
 | `backup.py` | Locked copies of the whole project: the software, the notes and their history. |
 | `cli.py` | Command line: `./brain <command>`. Run `./brain --help` for the list. |
 | `example.py` | The example brain: an invented person's notes, to look around in before adding your own. |
@@ -689,6 +755,10 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | `stage.js` | light and movement, and the one drawing loop |
 | `island.js`, `three.min.js` | the 3D island on Daily life, and the library that draws it |
 | `web.js` | the mind map and its brain of threads |
+| `wall.js` | the Brain tab: the wall of cards |
+| `pictures.js` | pictures coming in, on top of a note, and which of them the phone keeps |
+| `grove.js` | habits in detail: a tree for each, its months, weekdays and longest streaks |
+| `review.js` | the weekly review, one card at a time |
 | `pin.js` | the PIN pad, and covering private text again |
 | `phone.js`, `waiting.js`, `sw.js` | only on the phone: connecting, the last copy, what waits, sharing |
 | `lockbox.js` | only on the phone: opens what is locked in the last copy, and locks the changes that wait |

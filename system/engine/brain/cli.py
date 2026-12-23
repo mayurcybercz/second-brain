@@ -208,6 +208,47 @@ def open_page(brain, args):
     webbrowser.open(url)
 
 
+def cmd_live(brain, args):
+    """Let the brain look after itself on this computer, or stop that."""
+    from . import live
+    if args.what in ("start", "run"):               # what Windows calls, with no window to print in
+        try:
+            r = live.start(brain) if args.what == "start" else live.run(lambda: open_brain(args))
+        except Exception as e:  # noqa: BLE001
+            helper.note(brain, f"live {args.what}: {type(e).__name__}: {e}")
+            raise
+        if args.what == "run":
+            print("; ".join(r["did"]) or r["why"] or "nothing worked")
+            for name, why in r["failed"].items():
+                print(f"  {name} did not finish: {why}")
+        return
+    if args.what == "on":
+        live.switch_on(brain)
+        print("live: your brain now looks after itself on this computer")
+    elif args.what == "off":
+        print("off: nothing runs by itself any more" if live.switch_off(brain) else "it was off already")
+        return
+    elif args.what == "now":
+        live.now(brain)
+        print(f"Windows has started this evening's work now; {ME} live says how it went, in a minute or so")
+        return
+    s = live.state(brain)
+    if not s.get("on"):
+        print(f"not live: nothing runs by itself ({ME} live on)" if live.WINDOWS else f"off: {live.ONLY}")
+        return
+    c, say = live.config(brain), lambda k: s[k][:16].replace("T", " at ") if s.get(k) else "not yet"
+    print(f"live since {say('on')}")
+    print(f"  every evening at {c['evening'][0]:02d}:{c['evening'][1]:02d}: upkeep (last: {say('upkeep')})" + (f", then the backup (last: {say('backup')})" if live.backs_up(brain) else ". There is no backup yet: see “Backups” in README.md"))
+    print(f"  every {c['weekly'].capitalize()}: the weekly review (last: {say('weekly')})")
+    if s.get("asked"):
+        print("  at work right now, or about to be")
+    if s.get("problem"):
+        print(f"  did not finish: {s['problem']}. It tries again every half hour; why is in system/state/helper.log")
+    for name in live.tasks(brain).values():
+        if not live.there(name):
+            print(f"  missing in Windows: the task {name!r}. Put it back with: {ME} live on")
+
+
 def cmd_ask(brain, args):
     from . import ask
     with writing(brain):
@@ -616,6 +657,8 @@ def cmd_setup(brain):
     except Trouble:
         lock = None
     print(f"  locked backups: gpg {have(lock)}; {'off' if off(brain) else 'on'}")
+    from . import live
+    print(f"  looking after itself: {'on' if live.on(brain) else f'off ({ME} live on)' if live.WINDOWS else 'on Windows only; elsewhere with a crontab line'}")
     print(f"\nNext: {ME} ui")
 
 
@@ -639,6 +682,9 @@ def main(argv=None):
     p.add_argument("--off", action="store_true", help="close the private link: no phone gets in until you connect one again")
     p.add_argument("--new-pin", action="store_true", help="choose a new PIN, for example when you forgot the old one")
     p.add_argument("--disconnect", metavar="NAME", help="shut out one phone, for example a lost one")
+    p = sub.add_parser("live", help="let the brain look after itself on this computer (Windows): on | off | now | status")
+    p.add_argument("what", nargs="?", default="status", choices=["on", "off", "now", "status", "start", "run"],
+                   help="now: do this evening's work at once. (Windows itself calls start and run)")
     p = sub.add_parser("backup", help="make a locked copy of everything in the folder you chose")
     p.add_argument("--set-password", action="store_true", help="choose the password that locks the copies")
     p.add_argument("--check", action="store_true", help="open the newest copy and compare it with the brain")
@@ -735,9 +781,9 @@ def _run(args):
     if args.cmd == "ui" and args.stop:
         print("stopped" if helper.stop(brain) else "the helper was not running")
         return None
-    if args.cmd in ("backup", "ask", "phone"):
+    if args.cmd in ("backup", "ask", "phone", "live"):
         try:
-            return {"backup": cmd_backup, "ask": cmd_ask, "phone": cmd_phone}[args.cmd](brain, args)
+            return {"backup": cmd_backup, "ask": cmd_ask, "phone": cmd_phone, "live": cmd_live}[args.cmd](brain, args)
         except (ValueError, TimeoutError) as e:
             raise SystemExit(str(e)) from None
     if args.cmd in ("watch", "status", "lint", "find", "log", "graph", "classify", "taxonomy", "habits"):

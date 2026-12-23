@@ -2,9 +2,9 @@
 
 # One letter a day, yesterday first: x done, - skipped, . missed
 ticks:
-  x-h-stretch: "xxxxxxxxxxxxxxxxxxxxxxx-xxxxx.xxxxxx"
-  x-h-walk:    "x.xx.x.x-xx..xxx.x.xx..xx.x.x.xx.x.."
-  x-h-page:    "xxxx.xxxxxx-xxx.xxxxx.xx..xxxxx.x.xx"
+  x-h-stretch: "xxxxxxxxxxxxxxxxxxxxxxx-xxxxx.xxxxxxxxx.xxxxxxxx.xxxx..xxxxx.x"
+  x-h-walk:    "x.xx.x.x-xx..xxx.x.xx..xx.x.x.xx.x...x.xx..x.x.x"
+  x-h-page:    "xxxx.xxxxxx-xxx.xxxxx.xx..xxxxx.x.xx.x..x"
   x-h-port:    ".xx.x..xxx.xx..x.xx.x..x.xx"
 
 skipped: {x-h-stretch: "a cold", x-h-walk: "rain all day", x-h-page: "dinner at Tom's"}
@@ -20,7 +20,7 @@ log:
 
 today:
   done: [x-h-stretch]
-  tasks: ["[x] Water the seed trays", "[ ] Wrap Mia's parcel", "[ ] Write lines for three pots"]
+  tasks: ["[x] Water the seed trays", "[ ] Wrap Mia's parcel", "[ ] Write lines for three pots ↻3"]
   log: ["07:20 Stretched while the kettle boiled"]
 
 # Added yesterday, not filed yet: the engine finds a place for each.

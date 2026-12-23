@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Living second brain</title>
-<meta name="claude:search" content="A visual guide to an open second brain: plain text notes that file, link and repair themselves. Scroll through one day with it, see how something you add finds its place, how habits grow like trees, what an AI may suggest, how private notes, the phone and backups work, where the idea comes from, and why it is built this way. Includes a full sample brain to click through.">
+<meta name="claude:search" content="A visual guide to an open second brain: plain text notes that file, link and repair themselves. Scroll through one day with it, see how something you add finds its place, how pictures hang on one wall, how habits grow like trees, what a week looks like in review, what an AI may suggest, how private notes, the phone and backups work, where the idea comes from, and why it is built this way. Includes a full sample brain to click through.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>{{CSS}}</style>
 </head>
@@ -52,11 +52,20 @@
   <p class="more">End a line with <code>#keep</code> and it becomes a note that stays.</p>
 </div></section>
 
-<section id="habits" data-at="13:20" data-name="Habits"><div class="glass">
+<section id="pictures" data-at="12:20" data-name="Pictures" data-bare><div class="glass">
+  <h2>A picture is a note too</h2>
+  <p>Paste one, drop it on the page, or share it from your phone. It goes on top of the note you have open. Without one, it becomes a card of its own.</p>
+  <p>The Brain tab hangs them all on one wall: the newest on top, each card in the shape of its picture, and the notes without a picture in the colour of their part of your life.</p>
+  <p class="go"><a class="btn main" href="#brain">See the whole wall</a></p>
+  <p class="more">No AI is ever shown a picture. These were drawn for the sample. Try one of yours there: it stays in this page and is gone when you close it.</p>
+</div><div class="pins" role="group" aria-label="A piece of the wall"></div></section>
+
+<section id="trees" data-at="13:20" data-name="Habits"><div class="glass">
   <h2>You tick a habit. Its tree blossoms.</h2>
   <div class="onehabit"></div>
   <p>Every tree on the island is a habit. The better one sticks, the taller its tree. Miss a day and nothing dies: the record says “12 of last 14”, not zero.</p>
   <p class="more">Press the ring and look for the tree.</p>
+  <div class="grow"><div class="plot"></div><div><label for="kept">A streak of <output for="kept"></output></label><input id="kept" type="range" min="1" max="120" value="1"><p>Seen <a href="#habits">in detail</a>, a habit also has a tree for the streak it is on. A missed day starts a new one, and the longest stay on record.</p></div></div>
 </div></section>
 
 <section id="moves" data-at="16:10" data-name="Move on" data-spot="shopping"><div class="glass">
@@ -81,6 +90,13 @@
   <p class="more">On your computer an AI reads your notes to answer, and names the note each fact came from. The answers here were written beforehand.</p>
 </div></section>
 
+<section id="weekly" data-at="20:10" data-name="Look back" data-spot="todos"><div class="glass">
+  <h2>Once a week it asks what still counts</h2>
+  <div class="lookback" aria-live="polite"></div>
+  <p>From Saturday on, the page offers to look back. First what you did, then at most six questions: something you keep putting off, a plan that stands still, a goal without a next step. One press each.</p>
+  <p class="more">“Drop it” deletes nothing. The note only counts as dropped, and every answer can be changed.</p>
+</div></section>
+
 <section id="decide" data-at="21:00" data-name="Decide" data-spot="scratch"><div class="glass">
   <h2>An AI may suggest. You decide.</h2>
   <div class="offer"></div>
@@ -88,9 +104,10 @@
 </div></section>
 
 <section id="closed" data-at="22:30" data-name="Private"><div class="glass">
-  <h2>What is private stays private</h2>
-  <div class="veil"><div class="prose" aria-hidden="true"></div><div class="ask"><p>This note is private.</p><a class="btn main" href="#note/x-letter">Open it</a></div></div>
-  <p>Mark a note private, and the page covers it until you give your PIN. No AI on somebody else's computer ever gets it. What looks like a password, money or health is marked by itself.</p>
+  <h2>Private words wait for your PIN</h2>
+  <div class="shutnote"><div class="veil"><div class="prose" aria-hidden="true"></div><div class="ask"><p>This note is private.</p><a class="btn main" href="#note/x-letter">Open it</a></div></div></div>
+  <p>Mark a note private, and its words stay covered until you give your PIN. No AI on somebody else's computer ever gets them. What looks like a password, money or health is marked by itself.</p>
+  <p><b>Its pictures still show</b>, here and on the phone. So don't put a photo of a passport on one: everybody who sees the page can see it. Only next to a password do pictures wait for the PIN too.</p>
   <p class="more">In the sample the PIN is <b>1234</b>. It covers the page, not the files: for those, use your computer's own disk encryption.</p>
 </div></section>
 
@@ -98,25 +115,28 @@
   <h2>The same brain in your pocket</h2>
   <p>The page is also an app for an Android phone, over a private link between your own devices. No server holds your notes.</p>
   <p>Computer off? Your notes, today's tasks and the habits are still there, and what you add or change waits until it is back.</p>
-  <p>Private notes come along too, but locked. Your PIN opens one at a time, and a note with a password in it never goes to the phone.</p>
+  <p>The words of private notes come along too, but locked. Your PIN opens one note at a time. Their pictures show without it, and a note with a password in it never goes to the phone.</p>
   <p class="more">The lock stops whoever finds your phone. An expert who copies its storage could try every 4-digit PIN in seconds, and every 12-digit one only in years. So take a long PIN, and keep the phone's own screen lock on.</p>
-</div><div class="phones"><figure class="phone back"><img src="{{PIN}}" width="390" height="800" alt="A private note on the phone: its text is covered, and a keypad asks for the PIN."></figure><figure class="phone"><img src="{{PHONE}}" width="390" height="800" alt="The brain on a phone at night: the island on top, below it a note that waits for the computer to come back."></figure></div></section>
+</div><div class="phones"><figure class="phone back"><img src="{{PIN}}" width="390" height="800" alt="A private note on the phone: its picture shows, its words are covered until the PIN is given."></figure><figure class="phone"><img src="{{PHONE}}" width="390" height="800" alt="The brain on a phone at night: the island on top, below it a note that waits for the computer to come back."></figure></div></section>
 
 <section id="mend" data-at="2:00" data-name="Repair" data-web="all"><div class="glass">
   <h2>While you sleep, it repairs itself</h2>
-  <ul class="steps">
+  <ul class="ticks">
     <li>You renamed a note: every link to it follows</li>
     <li>Finished long ago: moved to the archive, never deleted</li>
     <li>Two beliefs that disagree: both kept, and shown to you side by side</li>
     <li>A task that keeps being put off: moved to your list, off today's page</li>
   </ul>
-  <p>Give it a time of day, and a small program, not an AI, goes through every note. What it can mend safely, it mends. The rest it shows you.</p>
+  <p>A small program, not an AI, goes through every note. What it can mend safely, it mends. The rest it shows you.</p>
+  <p>Switch it on once, and on Windows it looks after itself: the page is there when you sign in, and at half past nine in the evening it tidies up. Was the computer off? It catches up the next time. Are you playing a game? It waits.</p>
+  <p class="more">Until you switch it on, nothing runs by itself. On a Mac or on Linux, a line in your crontab does the evening's work.</p>
 </div></section>
 
 <section id="copy" data-at="3:30" data-name="Backup"><div class="glass">
   <h2>A locked copy, somewhere else</h2>
   <p>If you like, it puts one locked file a day into a folder you choose: a cloud drive, or a USB stick. It opens the copy again to be sure that it works.</p>
   <p>Only your password unlocks it, on any computer and without this program. That also means nobody can reset the password for you.</p>
+  <p class="more">Your pictures go along. Git keeps the history of your words but leaves pictures out, so without this copy there is no second one of them.</p>
 </div></section>
 
 <section id="origin" class="read" data-at="5:30" data-name="Origin"><div class="glass">
@@ -155,13 +175,14 @@
 <section id="get" class="read" data-at="7:30" data-name="Yours"><div class="glass">
   <h2>Make it yours</h2>
   <div class="cols">
-    <div><h3>What you need</h3><ul class="steps">
+    <div><h3>What you need</h3><ul class="ticks">
       <li>A computer with Python 3.10 or newer, and best also Git</li>
       <li>No account, no server, no subscription</li>
     </ul><p>Phone, AI and backups are included, and off until you switch them on.</p></div>
     <div><h3>What it can't do</h3><ul class="plain">
       <li>The built-in rules are good, not clever. Of 30 sentences they had never seen, they knew the kind of 19. Most others became plain notes, so nothing was lost.</li>
       <li>Every change is tested on Windows, Mac and Linux. In daily use it has only been on Windows so far.</li>
+      <li>Looking after itself is a matter for Windows. Elsewhere you set the time of day yourself.</li>
       <li>The phone app is for Android. Nobody has tried it on an iPhone yet.</li>
       <li>It is for one person, not for a team.</li>
     </ul></div>

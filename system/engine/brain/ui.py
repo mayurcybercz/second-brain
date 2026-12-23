@@ -27,26 +27,26 @@ import json
 import re
 from pathlib import Path
 
-from . import ai, backup, days, scenes
-from .habits import chosen, focus, streak
+from . import ai, backup, days, phone, pictures, scenes
+from .habits import chosen, focus, history, ribbon, streak
 from .privacy import truthy
 from .proposals import pending_proposals
 from .util import ME, iso
 from .worklist import parse_items
 
 PAGE = "derived/brain.html"
-SCRIPTS = ("stage.js", "island.js", "web.js", "pin.js", "page.js")      # joined into one, in this order
+SCRIPTS = ("stage.js", "island.js", "web.js", "pin.js", "pictures.js", "wall.js", "grove.js", "review.js", "page.js")      # joined into one, in this order
 PARTS = Path(__file__).with_name("page")
 
 # the page as an app on the owner's phone (phone.py, page/phone.js)
-PHONE_SCRIPTS = ("waiting.js", "stage.js", "island.js", "web.js", "lockbox.js", "pin.js", "phone.js", "page.js")
-PHONE_CSP = "; manifest-src 'self'; img-src 'self'; worker-src 'self'"
+PHONE_SCRIPTS = ("waiting.js", "stage.js", "island.js", "web.js", "lockbox.js", "pin.js", "pictures.js", "wall.js", "grove.js", "review.js", "phone.js", "page.js")
+PHONE_CSP = "; manifest-src 'self'; worker-src 'self'"
 PHONE_HEAD = """<link rel="manifest" href="/manifest.json"><link rel="icon" href="/icon-192.png"><meta name="theme-color" content="#6db8ea">"""
 MANIFEST = {
     "id": "/", "name": "Second brain", "short_name": "Second brain", "start_url": "/", "scope": "/", "display": "standalone",
     "background_color": "#8ccbe8", "theme_color": "#6db8ea",
     "icons": [{"src": f"/icon-{n}.png", "sizes": f"{n}x{n}", "type": "image/png", "purpose": p} for n in (192, 512) for p in ("any", "maskable")],
-    "share_target": {"action": "/share", "method": "POST", "enctype": "multipart/form-data", "params": {"title": "title", "text": "text", "url": "url"}},
+    "share_target": {"action": "/share", "method": "POST", "enctype": "multipart/form-data", "params": {"title": "title", "text": "text", "url": "url", "files": [{"name": "pics", "accept": ["image/*"]}]}},
 }
 
 # kind: (type, plural heading). Order is the order on the page: direction first.
@@ -121,7 +121,8 @@ class Page:
     def node(self, n) -> dict:
         ch = self.vault.charter(n)
         items = [i for i in parse_items(n.body) if i.state != "dropped"]
-        back = {(e.src, e.rel) for e in self.d.graph.inc.get(n.id, []) if e.src in self.shown}
+        # every day page links to its habits: under “What links here” that would only be a list of dates
+        back = {(e.src, e.rel) for e in self.d.graph.inc.get(n.id, []) if e.src in self.shown and not self.vault.temporary(self.vault.by_id[e.src])}
         out = [(e.dst, e.rel) for e in self.d.graph.out.get(n.id, []) if e.dst in self.shown and e.rel != "derived_from"]
         rec = {
             "id": n.id, "title": n.title, "type": n.type, "kind": SINGULAR.get(n.type, n.type), "status": n.status,
@@ -131,6 +132,7 @@ class Page:
             "updated": str(n.fm.get("updated") or n.fm.get("created") or "")[:10], "path": str(n.path),
             "done": sum(i.state == "done" for i in items), "total": len(items),
             "fin": ch.is_terminal(n.status), "arch": n.archived,
+            "pics": pictures.of(self.brain, n), "bare": pictures.wordless(n), "held": phone.holds(self.vault, n, far=False),
             "raw": ch.raw, "src": str(n.fm.get("source") or ""),
             "out": [[i, r] for i, r in dict.fromkeys(out)],
             "back": [[i, self.brain.relations.get(r, {}).get("inverse", r)] for i, r in sorted(back) if r != "derived_from"],
@@ -163,7 +165,7 @@ class Page:
                         "at": f"{t.at:%H:%M}" if t and t.at else "", "due": bool(t), "week": s.per_week or 0, "state": (m.state if m else "open") if t else "",
                         "sum": f"{s.this_week} of {s.per_week} this week" if s.per_week else s.last(),
                         "star": chosen(s), "run": [streak(s, today, False), streak(s, today, True)],       # with today open, and ticked
-                        "focus": s.node.id in hard, "tip": s.suggestion.replace("`", "") if s.node.id in hard else ""})
+                        "focus": s.node.id in hard, "past": ribbon(s, today), "more": [history(s, today, False), history(s, today, True)], "tip": s.suggestion.replace("`", "") if s.node.id in hard else ""})
         return sorted(out, key=lambda h: (not h["star"], not h["focus"], not h["due"], h["at"] or "99"))
 
     def today(self) -> dict:
@@ -246,13 +248,14 @@ class Page:
         def rank(a):
             cid = self.tax.resolve(a.fm.get("category")) or ""
             return (seeds.index(cid) if cid in seeds else len(seeds), order[a.id])
+        from . import live, review              # they need the helper, which needs this file
         return {
             "today": self.d.today.isoformat(), "made": iso(self.d.now), "root": str(self.brain.root), "cmd": ME,
             "areas": [{"id": a.id, "title": a.title, "scene": SCENE_OF.get(self.tax.resolve(a.fm.get("category")) or "", "field")}
                       for a in sorted(self.areas, key=rank)],
             "kinds": [list(k) for k in KINDS + extra], "hidden": list(OUT_OF_SIGHT), "shelves": [list(s) for s in SHELVES],
-            "nodes": [self.node(n) for n in keep], "day": self.today(), "waiting": self.waiting(),
-            "backup": backup.status(self.brain), "ai": ai.enabled(self.brain),
+            "nodes": [self.node(n) for n in keep], "day": self.today(), "week": review.model(self.vault, self.d.now, self.d.habits), "waiting": self.waiting(),
+            "backup": backup.status(self.brain), "live": live.status(self.brain), "ai": ai.enabled(self.brain),
         }
 
 

@@ -35,7 +35,7 @@ import subprocess
 import threading
 import time
 
-from . import edits, lockbox, qr
+from . import edits, lockbox, pictures, qr
 from .model import WIKILINK_RX
 from .privacy import SECRET, TAG_RX, truthy
 from .proposals import pending_proposals
@@ -49,7 +49,7 @@ CODE_MINUTES, CODE_TRIES = 10, 5
 PIN_TRIES, PIN_WAIT = 5, 15 * 60
 OPEN_FOR = 5 * 60                               # seconds that private notes stay open after the PIN
 SENT = 800                                      # how many things already received are remembered, so nothing arrives twice
-FIELDS = {"click": 8_192, "add": 400_000, "change": 400_000, "decide": 1_024, "edit": 2_000_000, "ask": 4_096, "backup": 1_024,
+FIELDS = {"click": 8_192, "add": 400_000, "change": 400_000, "decide": 1_024, "edit": 2_000_000, "picture": 32_000_000, "ask": 4_096, "backup": 1_024,
           "pair": 256, "unlock": 256, "lock": 256, "forget": 256}
 HIDDEN_LINE = "(private line)"
 
@@ -362,6 +362,14 @@ def is_shut(vault, n, far=True) -> bool:
     return truthy(n.fm.get("sensitive")) or ch is None or far and ch.temporary
 
 
+def holds(vault, n, far=True) -> bool:
+    """Its pictures need the PIN as well. The pictures of a private note show, and only its words stay shut: a choice, see
+    DESIGN.md. Not beside a password or the like, which a picture may well show, and not a day page's on the phone. If the
+    pictures of all your private notes should wait for the PIN: return is_shut(vault, n, far)."""
+    ch = vault.charter(n)
+    return is_shut(vault, n, far) and (ch is None or ch.temporary or bool(SECRET.search(n.title + "\n" + n.body)))
+
+
 def _secret(text) -> bool:
     return bool(TAG_RX.search(str(text)) or SECRET.search(str(text)))
 
@@ -384,10 +392,10 @@ def _lines(text: str) -> tuple[str, int]:
     return "\n".join(out), count
 
 
-NODE = ("id", "title", "type", "kind", "status", "board", "shelf", "area", "tags", "updated", "done", "total", "fin", "arch", "raw", "src", "out", "back", "names")
-SHUT_NODE = ("id", "title", "type", "kind", "status", "board", "shelf", "area", "updated", "fin", "arch", "raw", "out", "back")
+NODE = ("id", "title", "type", "kind", "status", "board", "shelf", "area", "tags", "updated", "done", "total", "fin", "arch", "raw", "src", "out", "back", "names", "pics", "bare")
+SHUT_NODE = ("id", "title", "type", "kind", "status", "board", "shelf", "area", "updated", "fin", "arch", "raw", "out", "back")        # and its pictures: holds()
 PRIVATE_TASK = {"text": "Something private", "raw": "", "tick": False, "hid": True}
-HABIT = ("id", "title", "dots", "at", "due", "week", "state", "sum", "star", "run", "focus", "tip")
+HABIT = ("id", "title", "dots", "at", "due", "week", "state", "sum", "star", "run", "focus", "past", "more", "tip")
 TASK = ("text", "raw", "id", "tick", "late", "hid")
 PLAIN = ("today", "made", "areas", "kinds", "hidden", "shelves", "ai")
 pick = lambda rec, keys: {k: rec[k] for k in keys if k in rec}
@@ -404,11 +412,12 @@ def _covered(p: dict, keys) -> dict:
 
 
 def cover(data: dict, vault) -> dict:
-    """The page's data for this computer once there is a PIN: the text of private notes is not in it. `cov` marks where it was."""
+    """The page's data for this computer once there is a PIN: the text of private notes is not in it. `cov` marks where it was,
+    and `held` that the pictures wait for the PIN too."""
     shut = {n.id for n in vault.nodes if is_shut(vault, n, far=False)}
     about, waits = _touches(vault.brain, vault), data["waiting"]
     mine = lambda p, keys: _covered(p, keys) if about.get(p["id"], set()) & shut else p
-    return {**data, "nodes": [{**{k: v for k, v in n.items() if k not in ("body", "names")}, "cov": True} if n["id"] in shut or n.get("sens") else n for n in data["nodes"]],
+    return {**data, "nodes": [{**{k: v for k, v in n.items() if k not in ("body", "names", "bare") and not (k == "pics" and n.get("held"))}, "cov": True} if n["id"] in shut or n.get("sens") else n for n in data["nodes"]],
             "day": {**data["day"], "tasks": [{**t, **PRIVATE_TASK} if t.get("id") in shut else t for t in data["day"]["tasks"]]},
             "waiting": {**waits, "props": [mine(p, ("id", "by")) for p in waits["props"]], "later": [mine(p, ("id", "until")) for p in waits["later"]]}}
 
@@ -428,7 +437,8 @@ def trim(data: dict, vault) -> dict:
     nodes = []
     for n in data["nodes"]:
         if shut(n["id"]) or n.get("sens"):
-            nodes.append({**pick(n, SHUT_NODE), "sens": True, "cov": True})
+            about = vault.by_id.get(n["id"])
+            nodes.append({**pick(n, SHUT_NODE), "sens": True, "cov": True, **({"held": True} if about is None or holds(vault, about) else pick(n, ("pics",)))})
             continue
         body, count = _lines(n.get("body", ""))
         nodes.append({**pick(n, NODE), **({"body": body} if body else {}), **({"hid": count} if count else {}), "title": _lines(n["title"])[0], **_for_editing(vault, n["id"], count)})
@@ -438,8 +448,11 @@ def trim(data: dict, vault) -> dict:
     private = lambda p: p.get("hid") or p["id"] not in about or any(shut(i) for i in about[p["id"]] if i in known) or any(o.get("node") and shut(o["node"]) for o in p.get("ops") or [])
     show = lambda p, keys: _covered(p, keys) if private(p) \
         else {**pick(p, keys), "why": _lines(p["why"])[0], **({"ops": [{k: _lines(v)[0] if isinstance(v, str) else v for k, v in pick(o, ("do", "node", "say", "before", "after", "title")).items()} for o in p["ops"]]} if "ops" in p else {})}
+    week, today = data["week"], day["page"]
+    asked = [pick(a, ("key", "id", "kind", "title", "why", "answers", "text")) for a in week.get("asks") or [] if not (a["id"] != today and shut(a["id"])) and not any(_secret(a.get(k, "")) for k in ("title", "why", "text"))]
+    week = {**pick(week, ("at", "next", "over")), **({} if week.get("over") else {"asks": asked, "sum": pick(week["sum"], ("tasks", "before", "habits", "new")), **({"old": pick(week["old"], ("id", "since"))} if week.get("old") and not shut(week["old"]["id"]) else {})})}
     return {
-        **pick(data, PLAIN), "root": "", "nodes": nodes, "statuses": {c.node_type: c.statuses for c in vault.brain.charters.values() if c.node_type not in ("day", "area")}, "backup": pick(data["backup"], ("ready", "at", "late", "problem", "off")),
+        **pick(data, PLAIN), "week": week, "root": "", "nodes": nodes, "statuses": {c.node_type: c.statuses for c in vault.brain.charters.values() if c.node_type not in ("day", "area")}, "backup": pick(data["backup"], ("ready", "at", "late", "problem", "off")), "live": pick(data["live"], ("on", "at", "last", "problem")),
         "day": {"page": day["page"], "tasks": tasks, "schedule": [pick(s, ("at", "title", "id")) for s in day["schedule"]],
                 "habits": [{**pick(x, HABIT), **({"tip": ""} if shut(x["id"]) else {})} for x in day["habits"]]},
         "waiting": {"props": [show(p, ("id", "by")) for p in waits["props"]], "later": [show(p, ("id", "until")) for p in waits["later"]], "more": waits["more"],
@@ -447,7 +460,7 @@ def trim(data: dict, vault) -> dict:
     }
 
 
-def _packed(vault, n) -> dict | None:
+def _packed(vault, n, box) -> dict | None:
     """A note as the phone locks it away: what the PIN shows, and what changing it takes. None: it holds a password or
     the like, and a short PIN is too weak a lock for that."""
     from .ui import clean_body
@@ -455,7 +468,14 @@ def _packed(vault, n) -> dict | None:
         return None
     fixed = n.archived or vault.charter(n) is None or vault.charter(n).raw
     return {"body": clean_body(n), "private": truthy(n.fm.get("sensitive")), "tags": [str(t) for t in n.fm.get("tags") or []],
+            "pics": [[*p, lockbox.mark(box, p[0])] for p in pictures.of(vault.brain, n)] if holds(vault, n) else [],
             **({} if fixed else {"was": edits.version(n)}), **({"often": edits.often(n)} if n.type == "habit" else {})}
+
+
+def _locked_pictures(vault, box) -> dict[str, str]:
+    """{mark: name} of the pictures a phone keeps locked, like the words of their notes. A mark says nothing about one."""
+    return {lockbox.mark(box, name): name for n in vault.live() if vault.charter(n) and holds(vault, n) and not vault.charter(n).raw and _packed(vault, n, box)
+            for name in pictures.named(n)}
 
 
 def kept(trimmed: dict, vault=None, box: dict | None = None) -> dict:
@@ -463,8 +483,8 @@ def kept(trimmed: dict, vault=None, box: dict | None = None) -> dict:
     when the computer is there. Before a PIN was ever given there is no lock: then private notes are not in it at all."""
     if box:
         waits = trimmed["waiting"]
-        notes = {n["id"]: _packed(vault, vault.by_id[n["id"]]) for n in trimmed["nodes"] if (n.get("cov") or n.get("hid")) and n["id"] in vault.by_id}
-        return {**trimmed, "copy": True, "box": lockbox.pack(box, {i: n for i, n in notes.items() if n}),
+        notes = {n["id"]: _packed(vault, vault.by_id[n["id"]], box) for n in trimmed["nodes"] if (n.get("cov") or n.get("hid")) and n["id"] in vault.by_id}
+        return {**trimmed, "copy": True, "box": lockbox.pack(box, {i: n for i, n in notes.items() if n}), "sealed": sorted(p[3] for n in notes.values() if n for p in n["pics"]),
                 "waiting": {**waits, "props": [p for p in waits["props"] if not p.get("hid")], "later": [p for p in waits["later"] if not p.get("hid")]}}
     gone = {n["id"]: n["title"] for n in trimmed["nodes"] if n.get("sens")}
     names = [t for i, t in gone.items()]
@@ -511,6 +531,10 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
         if where == "v":
             return {"v": keeper.fresh(), "code": keeper.code}
         kind, _, nid = where.partition("/")
+        if kind == "picture" and nid:
+            return _picture(phones, keeper, d, nid, far)
+        if kind == "sealed" and nid and far:    # a private picture for the phone's copy: only the PIN opens it, there
+            return keeper.peek(lambda v: _sealed(v, state(phones.brain).get("box"), nid))
         if kind == "filed" and nid:
             r = keeper.filed(nid)
             if far:                             # where it went may be a private note: not even its name goes over
@@ -552,11 +576,26 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
                 guard(keeper.peek(lambda v: nid if nid in v.by_id and is_shut(v, v.by_id[nid], far) else None))
             if far:
                 keeper.fresh()                  # it may have waited since yesterday: the new day comes first
+            version = lambda: keeper.peek(lambda v: _for_editing(v, nid, 0).get("was") if nid in v.by_id and not needs(v, nid) else None) if far and nid else None
+            was = version()
             r = keeper.click(ev)
             if far and nid and r["ok"]:         # the phone may change this note later without the computer: from which version?
-                r["hash"] = keeper.peek(lambda v: _for_editing(v, nid, 0).get("was") if nid in v.by_id and not needs(v, nid) else None)
+                r["hash"], r["from"] = version(), was
         if far:                                 # a click that could not be applied will not work the second time either
             phones.note(ev.get("id"), r["id"] if where == "add" else True)
+        return r
+    if where == "picture":
+        before, nid = phones.had(ev.get("id")) if far else None, str(ev.get("node") or "")
+        if before is not None:
+            return {"ok": True, "again": True, **({"id": before} if isinstance(before, str) else {})}
+        shut = nid and keeper.peek(lambda v: nid in v.by_id and holds(v, v.by_id[nid], far))
+        if shut and ev.get("do") != "add":      # adding needs no PIN: it shows nothing
+            guard(nid)
+        r = keeper.picture(ev)
+        if shut and not phones.is_open(d, nid):
+            r = {k: v for k, v in r.items() if k not in ("pics", "names")}
+        if far:
+            phones.note(ev.get("id"), r.get("id") or True)
         return r
     if where == "edit":
         if not far:
@@ -609,6 +648,25 @@ def answer(phones: Phones, keeper, d: dict, where: str, ev: dict | None):
             r = {**r, "rows": show, "hid": len(r["rows"]) - len(show)}
         return r
     return None
+
+
+def _picture(phones, keeper, d, name, far):
+    """(bytes, kind, headers), or None. One that is only on notes that hold theirs back needs the PIN of one of them, given a moment ago."""
+    on = [(nid, away if far else here) for nid, away, here in keeper.on(name)]
+    p = pictures.file(phones.brain, name) if on else None
+    if p is None:
+        return None
+    free = any(not shut for _, shut in on)
+    if not free:
+        phones.need_open(d, next((nid for nid, _ in on if phones.is_open(d, nid)), on[0][0]))
+    # the phone's worker keeps the free ones (sw.js); on this computer the browser may, since the file is there anyway
+    return p.read_bytes(), pictures.KINDS[p.suffix[1:]], {"X_Keep": "1"} if free and far else {"Cache_Control": "private, max-age=31536000, immutable"} if free else {}
+
+
+def _sealed(vault, box, mark):
+    name = _locked_pictures(vault, box).get(mark) if box else None
+    p = pictures.file(vault.brain, pictures.small(name)) if name else None
+    return {"ok": True, "sealed": lockbox.seal(bytes.fromhex(box["key"]), p.read_bytes(), "picture:" + mark), "kind": pictures.KINDS[p.suffix[1:]]} if p else None
 
 
 def _same(vault, ev) -> bool:

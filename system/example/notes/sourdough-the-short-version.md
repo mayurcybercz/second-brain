@@ -7,11 +7,12 @@ category: food
 tags:
   - baking
 created: '@-125 09:00'
-updated: '@-20 18:30'
+updated: '@-6 18:30'
 author: human
 links:
   - rel: related
     to: x-recipes
+pictures: [2026-12-01-e66b9b8eebe9.webp]
 ---
 
 # Sourdough, the short version

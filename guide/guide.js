@@ -11,7 +11,7 @@ const scene = name => use("s-" + name, "scene"), icon = name => use("i-" + name,
 
 const Guide = (() => {
   const root = document.documentElement, NAME = document.title, H = Helper(JSON.parse($("#kit").textContent)); $("#kit").remove();
-  const parts = $$("#guide section"), SAMPLE = /^#(daily|brain|map|sync|waiting|note)(\/|$)/, wide = () => innerWidth > 860;
+  const parts = $$("#guide section"), SAMPLE = /^#(daily|habits|week|brain|map|sync|waiting|note)(\/|$)/, wide = () => innerWidth > 860;
   const now = () => { const d = new Date(), p = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`; };
   const plain = s => s.replace(/!?\[\[([^\]|]+)(?:\|([^\]]*))?\]\]/g, (_, t, x) => x || t).replace(/\s*\b(?:due|done):\d{4}-\d{2}-\d{2}/g, "").trim();
   let mode = "guide", at = -1, seat = 0, webUp = false, islandUp = false, sample = null, sky = Look.sky, timer = 0;
@@ -46,7 +46,8 @@ const Guide = (() => {
     const i = Math.max(0, parts.findLastIndex(s => s.getBoundingClientRect().top < innerHeight * .55)); if (i === at && force !== true) return;
     const el = parts[i], fresh = i !== at; at = i; light(el); draw(el); clearTimeout(timer);
     $$(".rail a").forEach((a, k) => k === i ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current"));
-    if (fresh && el.id === "habits" && !walked) timer = setTimeout(() => walk(true), 1100);
+    if (fresh && el.id === "trees" && !walked) timer = setTimeout(() => walk(true), 1100);
+    if (fresh && el.id === "trees" && kept.value === "1") grow();
   }
   const redraw = () => draw(parts[at]);
 
@@ -81,7 +82,35 @@ const Guide = (() => {
     $(".onehabit").replaceChildren(h("b", null, x.title), h("button", { class: "ring", type: "button", "aria-pressed": String(done), "aria-label": x.title + ", done today", onclick: () => { walk(!done); $(".ring").focus({ preventScroll: true }); } }, icon("tick")),
       h("span", { class: "row14", role: "img", "aria-label": "The last 14 days" }, last.map(s => h("i", { class: s }))), h("small", null, `${past.filter(s => s === "done").length} of last ${past.length}${done ? ", done today" : ""}`));
   }
-  function walk(yes) { clearTimeout(timer); walked = true; H.ask("click", { do: "habit", node: WALK, date: now(), state: yes ? "done" : "open" }); habit(); if (parts[at].id === "habits") { redraw(); if (yes) Island.cheer("habit", WALK); } }
+  function walk(yes) { clearTimeout(timer); walked = true; H.ask("click", { do: "habit", node: WALK, date: now(), state: yes ? "done" : "open" }); habit(); if (parts[at].id === "trees") { redraw(); if (yes) Island.cheer("habit", WALK); } }
+
+  /* a tree for a streak: drawn by the page's own hand (grove.js) */
+  const kept = $("#kept"), grown = () => { const n = +kept.value; $(".grow output").textContent = n === 1 ? "one day" : n + " days"; $(".grow .plot").replaceChildren(tree(n, WALK)); };
+  let growing = 0; const grow = () => { cancelAnimationFrame(growing); if (Look.calm) { kept.value = 60; return grown(); } const from = performance.now(), step = t => { const k = Math.min(1, (t - from) / 2600); kept.value = 1 + 59 * k * k * (3 - 2 * k); grown(); if (k < 1) growing = requestAnimationFrame(step); }; growing = requestAnimationFrame(step); };
+  kept.addEventListener("input", grown); kept.addEventListener("pointerdown", () => cancelAnimationFrame(growing)); kept.addEventListener("keydown", () => cancelAnimationFrame(growing));
+
+  /* ---- 12:20: a piece of the wall. The cards are the sample's own; a private one shows its picture and its name */
+  const WALL = [["x-photo", "x-thumb", "x-bread"], ["x-letter", "x-tom", "x-i-train"], ["x-i-birds", "x-pic", "x-films"]];
+  function pins() {
+    const D = H.data(), look = new Map(D.areas.map(a => [a.id, a.scene]));
+    const card = id => {
+      const n = D.nodes.find(n => n.id === id), p = (n.pics || [])[0], open = p ? [] : (n.body || "").split("\n").filter(l => /^- \[ \] /.test(l)).slice(0, 4).map(l => plain(l.slice(6)));
+      return h("a", { class: "card" + (n.sens ? " shut" : n.bare ? " bare" : ""), href: "#note/" + id, style: { "--a": `var(--a-${look.get(n.area) || "field"})` }, "aria-label": n.bare ? n.title : null }, p && h("img", { src: H.picture(p[0]), width: p[1], height: p[2], alt: "" }),
+        !n.bare && h("div", { class: "cardtext" }, n.sens ? [icon("lock"), h("div", null, h("h3", null, n.title), h("p", { class: "more" }, "Private. Opens with your PIN"))] : [h("h3", null, n.title), open.length > 0 && h("ul", { class: "boxes" }, open.map(t => h("li", null, t)))]));
+    };
+    $(".pins").replaceChildren(...WALL.map(c => h("div", { class: "col" }, c.map(card))));
+  }
+
+  /* ---- 20:10: the questions of the week, with real answers */
+  let typing = false; const answered = [];
+  function lookback(turned) {
+    const W = H.data().week, a = W.asks[0], s = W.sum, box = $(".lookback"), press = (label, fn, main) => h("button", { class: "btn" + (main ? " main" : ""), type: "button", onclick: () => { fn(); const b = $(".one input,.one .btn", box); if (b) b.focus({ preventScroll: true }); } }, label);
+    const say = (state, more) => { if (more) H.ask("click", { do: "add", text: more }); const ev = { do: "week", week: W.at, node: a.id, text: a.text, date: now(), state }; H.ask("click", ev); answered.push(ev); typing = false; lookback(true); tasks(); }, back = () => { while (answered.length) H.ask("click", { ...answered.pop(), state: "back" }); lookback(true); tasks(); };
+    box.replaceChildren(h("div", { class: "week" }, h("span", null, h("b", null, s.tasks), " tasks done"), s.habits.slice(0, 2).map(([t, d, due]) => h("span", null, h("b", null, d + "/" + due), " " + t))),
+      h("div", { class: "one" + (turned ? " turned" : "") }, a ? [h("b", null, a.title), h("p", null, a.why), typing ? h("form", { onsubmit: e => { e.preventDefault(); const t = $("input", e.target).value.trim(); if (t) say("keep", t); } }, h("input", { type: "text", maxlength: 200, placeholder: "The first small step", "aria-label": "The first small step", autocomplete: "off" }), h("button", { class: "btn main", type: "submit" }, "Add to today"))
+        : h("div", { class: "do" }, a.answers.map(([state, label], i) => press(label, () => { if (state === "step") { typing = true; lookback(); } else say(state); }, i === 0)))]
+        : [h("b", null, "That’s it for this week."), h("p", null, "The next one opens on Saturday."), answered.length > 0 && h("div", { class: "do" }, press("Ask me again", back))]));
+  }
 
   /* ---- 19:10: questions. 21:00: a real suggestion from the sample, with its real answer */
   $(".questions").append(...ANSWERS.map(a => h("button", { type: "button", "aria-pressed": "false", onclick: e => {
@@ -102,16 +131,16 @@ const Guide = (() => {
   /* ---- the sample brain: the engine's own page, on the same data */
   const go = (hash, smooth) => { const el = parts.find(p => "#" + p.id === hash) || parts[0]; const card = $(".glass", el), fits = card && wide() && card.offsetHeight < innerHeight - 40; (fits ? card : el).scrollIntoView({ block: fits ? "center" : "start", behavior: smooth && !Look.calm ? "smooth" : "auto" }); };
   function enter() {
-    seat = scrollY; clearTimeout(timer); mode = root.dataset.mode = "sample"; Look.now = () => new Date(); Look.sky = sky; Look.update(); scrollTo(0, 0);
+    seat = scrollY; clearTimeout(timer); cancelAnimationFrame(growing); mode = root.dataset.mode = "sample"; Look.now = () => new Date(); Look.sky = sky; Look.update(); scrollTo(0, 0);
     if (webUp) Web.show(false); if (islandUp) Island.show(false);
     if (sample) { root.dataset.view = sample.view; setTimeout(() => { sample.refresh(); sample.look(); }, 0); return; }
     $("#data").textContent = JSON.stringify(H.data()); $("#sky").replaceChildren();
     const here = f => e => { if (mode === "sample") f(e); };
-    sample = openSample(H.fetch, { sendBeacon() {} }, () => true, (type, f, how) => window.addEventListener(type, here(f), how), (f, ms) => window.setInterval(() => { if (mode === "sample") f(); }, ms), () => mode !== "sample");
+    sample = openSample(H.fetch, { sendBeacon() {} }, () => true, (type, f, how) => window.addEventListener(type, here(f), how), (f, ms) => window.setInterval(() => { if (mode === "sample") f(); }, ms), () => mode !== "sample", H.picture);
   }
   function leave() {
     sample.view = root.dataset.view; sky = Look.sky; mode = root.dataset.mode = "guide"; delete root.dataset.view; document.title = NAME; $$("dialog[open]").forEach(d => d.close());
-    at = -1; habit(); tasks(); offer(); if (location.hash.length > 1) go(location.hash); else scrollTo(0, seat); scrolled(true); held();
+    at = -1; habit(); tasks(); offer(); pins(); typing = false; lookback(); if (location.hash.length > 1) go(location.hash); else scrollTo(0, seat); scrolled(true); held();
   }
   function turned() {
     const to = SAMPLE.test(location.hash) ? "sample" : "guide"; if (to === mode) { if (mode === "guide") go(location.hash); return; }
@@ -125,6 +154,7 @@ const Guide = (() => {
     const time = el.dataset.at.padStart(5, "0"); if (el.dataset.name) $("h2", el).before(h("p", { class: "clock" }, time));
     $(".rail").append(h("a", { href: "#" + el.id }, h("span", null, el.dataset.name ? time + " " + el.dataset.name : "Start")));
   }
+  $(".shutnote").prepend(h("img", { src: H.picture(H.node("x-letter").pics[0][0]), alt: "A sealed letter on a table, beside a cup of coffee. The picture shows, although the note is private." }));
   $("#guide .veil .prose").append(...["abmo Fub, I rnt otref bvsud lno spcu", "adn I lnse ukilnt osfbu tje mcoft", "I pcult dkaf to rnme abd sef to"].map(t => h("p", null, t)));
   /* a link inside the guide scrolls there; the page behind it answers to its signs and notes only */
   $("#guide").addEventListener("click", e => { const a = e.target.closest('a[href^="#"]'); if (!a || SAMPLE.test(a.getAttribute("href"))) return; e.preventDefault(); history.replaceState(null, "", a.getAttribute("href")); go(a.getAttribute("href"), true); });
@@ -135,7 +165,7 @@ const Guide = (() => {
   window.addEventListener("hashchange", turned);
   window.addEventListener("scroll", () => scrolled(), { passive: true });
   window.addEventListener("resize", () => scrolled(true));
-  history.scrollRestoration = "manual"; held(); understood(); tasks(); habit(); offer();
+  history.scrollRestoration = "manual"; held(); understood(); tasks(); habit(); offer(); pins(); lookback(); grown();
   if (SAMPLE.test(location.hash)) { at = 0; enter(); } else { if (location.hash.length > 1) go(location.hash); scrolled(true); }
   return { get mode() { return mode; }, H };
 })();

@@ -26,7 +26,7 @@ KIND = {"philosophy": "principle", "collection": "list", "worklist": "list", "re
 
 
 # ---------------------------------------------------------------- adding
-def capture(vault, journal, text: str, *, title=None, channel="page", actor="you", file_it=True, ready=None, at=None):
+def capture(vault, journal, text: str, *, title=None, channel="page", actor="you", file_it=True, ready=None, at=None, pictures=None):
     """Save the words as a capture and file them. Returns (capture id, path, report or None).
     `at`: when they were written, if that was earlier (they waited on the phone)."""
     brain = vault.brain
@@ -36,7 +36,7 @@ def capture(vault, journal, text: str, *, title=None, channel="page", actor="you
     nid = new_id(now, vault.all_ids())
     title = title or text.split("\n")[0][:70]
     fm = {"id": nid, "type": "capture", "title": title, "status": "new", "created": iso(now),
-          "updated": iso(now), "author": "human", "channel": channel}
+          "updated": iso(now), "author": "human", "channel": channel, **({"pictures": pictures, "whole": True} if pictures else {})}      # pictures stay with all their words
     rel = vault.unique_path("inbox", f"{now:%Y%m%d-%H%M%S}-{slugify(title, 40)}")
     vault.save(Node(path=PurePosixPath(rel), fm=fm, body="\n" + text + "\n"))
     vault.reload()

@@ -11,7 +11,7 @@ import threading
 import time
 from contextlib import contextmanager
 
-PATH = ("system", "state", "writer.lock")
+STATE = ("system", "state")
 _threads = threading.RLock()
 _held: dict[str, int] = {}
 
@@ -40,10 +40,15 @@ def _release(fd):
         fcntl.flock(fd, fcntl.LOCK_UN)
 
 
-@contextmanager
 def writing(brain, wait: float = 30.0):
     """Hold the brain's write lock; raises TimeoutError if another writer keeps it."""
-    p = brain.path(*PATH)
+    return turn(brain, "writer.lock", wait)
+
+
+@contextmanager
+def turn(brain, name: str, wait: float):
+    """One program at a time for whatever `name` stands for; raises TimeoutError if it stays taken."""
+    p = brain.path(*STATE, name)
     key = str(p)
     with _threads:
         if _held.get(key):

@@ -13,16 +13,40 @@ const Helper = kit => {
 
   /* the example ends on the day it was built: move its days, so that it ends today */
   const by = apart(today(), kit.built), move = (y, m, d) => local(new Date(+y, m - 1, +d + by));
-  const moved = x => JSON.parse(JSON.stringify(x).replace(/(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d)/g, (_, y, m, d) => move(y, m, d)).replace(/(?<=x-day-)(20\d\d)(\d\d)(\d\d)/g, (_, y, m, d) => move(y, m, d).replaceAll("-", "")));
+  const moved = x => JSON.parse(JSON.stringify(x).replace(/(?<!\d)(20\d\d)-(\d\d)-(\d\d)(?!\d|-[0-9a-f]{12}\.)/g, (_, y, m, d) => move(y, m, d)).replace(/(?<=x-day-)(20\d\d)(\d\d)(\d\d)/g, (_, y, m, d) => move(y, m, d).replaceAll("-", "")));
   let M = moved(kit.model), v = 1, made = 0; const approved = moved(kit.approved), cats = { ...kit.cat }, open = new Map(), waiting = new Map(), undos = new Map();
+  for (const n of M.nodes) n.body ??= "";                  // a card that is only a picture has none
   for (const n of M.nodes) if (n.type === "day") n.title = asDay(n.updated).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", year: "numeric" }).replace(",", "");
+  const pics = new Map(Object.entries(kit.pictures)), saturday = asDay(today()); saturday.setDate(saturday.getDate() - (saturday.getDay() + 1) % 7); M.week.at = local(saturday); saturday.setDate(saturday.getDate() + 7); M.week.next = local(saturday);
   const node = id => M.nodes.find(n => n.id === id), kindOf = type => (M.nodes.find(n => n.type === type) || { kind: type }).kind, typeOf = Object.fromEntries(Object.entries(kit.typekind).map(([t, k]) => [k, t]));
   const sorter = Sorter(kit, () => M.nodes.map(n => ({ ...n, body: n.body || "", cat: cats[n.id], listwords: kit.listwords[n.id] })));
   const may = id => (open.get(id) || 0) > Date.now(), no = why => ({ ok: false, why });
   const changed = id => { const n = node(id); if (n) n.updated = today(); };
 
-  /* ---- what the page gets to see: the text of private notes stays here until the PIN is given */
-  const data = () => { const d = copy(M); d.nodes = d.nodes.map(n => { if (!n.sens) return n; const { body, names, ...rest } = n; return { ...rest, cov: true }; }); return d; };
+  /* ---- the record of a habit, counted like habits.py: once with today open, once with today done */
+  const near = v => { const r = Math.round(v); return v % 1 === .5 && r % 2 ? r - 1 : r; }, WEEKDAYS = ["Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays", "Sundays"];
+  function record(x) {
+    const L = x.past.length - 1, at = i => { const d = asDay(today()); d.setDate(d.getDate() - L + i); return d; }, wd = i => (at(i).getDay() + 6) % 7, unit = x.week ? "week" : "day";
+    const count = last => {
+      const st = [...x.past.slice(0, L), last], every = [], weeks = new Map(); let now = 0, from = 0, to = 0; const over = () => { if (now) every.push([now, from, to]); now = 0; }, one = (a, b) => { from = now ? from : a; to = b; now++; };
+      st.forEach((s, i) => { if (s === "." || s === "s" && i < L) return; const m = i - wd(i); weeks.set(m, (weeks.get(m) || 0) + (s === "d" ? 1 : 0)); });
+      if (x.week) { const all = [...weeks.keys()], open = [all[0], L - wd(L)]; for (const m of all) if (weeks.get(m) >= x.week) one(m, Math.min(m + 6, L)); else if (!open.includes(m)) over(); }
+      else st.forEach((s, i) => { if (s === "d") one(i, i); else if (s === "m") over(); });
+      if (now) every.push([now, from, to]);
+      const best = Math.max(0, ...every.map(r => r[0])), seen = st.flatMap((s, i) => s === "d" || i < L && (s === "m" || s === "s") ? [[i, s === "d"]] : []), rate = l => 100 * l.filter(([, y]) => y).length / l.length;
+      const week = WEEKDAYS.map((_, k) => { const l = seen.filter(([i]) => wd(i) === k); return l.length > 1 ? near(rate(l)) : null; }), late = seen.filter(([i]) => L - i < 30); let share = late.length ? near(rate(late)) : null, low = null;
+      if (x.week) { let had = 0, due = 0; for (let m = L - wd(L) - 7; m >= 0 && L - m <= 36; m -= 7) { due += x.week; had += Math.min(x.week, st.slice(m, m + 7).filter(s => s === "d").length); } share = due ? near(100 * had / due) : null; }
+      const rated = week.flatMap((r, k) => r === null ? [] : [[r, k]]).sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (seen.length > 13 && rated.length > 1 && !x.week && rated[0][0] <= rate(seen) - 15) low = rated[0][1];
+      const many = n => `${n} ${unit}${n === 1 ? "" : "s"}`, left = best - now + 1, say = low === null ? [] : [`${WEEKDAYS[low]} are the weak spot.`];
+      say.push(!best ? `Your first ${unit} starts now.` : !now ? `You had ${many(best)} in a row before, so you can do it again. Start today.` : now < best ? `${left} more ${unit}${left === 1 ? "" : "s"} and this is your longest streak ever.` : every.length > 1 ? "This is your longest streak so far." : `Every ${unit} makes the tree a little taller.`);
+      const top = [...every].sort((a, b) => b[0] - a[0] || b[2] - a[2]).slice(0, 3).map(r => [r[0], local(at(r[1])), local(at(r[2])), now > 0 && r === every.at(-1)]);
+      return [{ now, best, unit }, { top, week: seen.length > 13 ? week : [], low, share, say: say.join(" ") }];
+    };
+    const [a, b] = ["p", "d"].map(count); return { run: [a[0], b[0]], more: [a[1], b[1]] };
+  }
+
+  /* ---- what the page gets to see: the text of private notes stays here until the PIN is given. Their pictures show */
+  const data = () => { const d = copy(M); for (const x of d.day.habits) Object.assign(x, record(x)); d.nodes = d.nodes.map(n => { if (!n.sens) return n; const { body, names, ...rest } = n; return { ...rest, cov: true }; }); return d; };
 
   /* ---- lists and days */
   const bare = s => s.replace(/\s*\bdone:\d{4}-\d{2}-\d{2}/g, "").replace(/\s*↻\d+\s*$/, "").replace(/\s+/g, " ").trim().toLowerCase();
@@ -33,7 +57,7 @@ const Helper = kit => {
   function mark(x, date, state) {                           // one day of a habit, and the row of days it belongs to
     const i = x.dots.length - 1 - apart(today(), date); if (i < 0 || i >= x.dots.length) return;
     x.dots[i] = state === "open" ? (date === today() ? "pending" : "missed") : state; x.state = x.dots.at(-1) === "pending" ? "open" : x.dots.at(-1);
-    if (x.run[0].unit === "day") x.run = ["pending", "done"].map(last => { let now = 0, best = 0; for (const s of [...x.dots.slice(0, -1), last]) { now = s === "done" ? now + 1 : s === "missed" ? 0 : now; best = Math.max(best, now); } return { now, best, unit: "day" }; });
+    const p = [...x.past], k = p.length - 1 - apart(today(), date); if (k >= 0) { p[k] = x.dots[i][0]; x.past = p.join(""); }
   }
   function log(text) {
     const n = node(M.day.page), at = new Date(); if (n) n.body = n.body.replace(/(## Log\n)([^]*?)(?=\n+## |$)/, (_, a, b) => `${a}\n${b.trim() ? b.trim() + "\n" : ""}- ${two(at.getHours())}:${two(at.getMinutes())} ${text}\n`);
@@ -48,7 +72,7 @@ const Helper = kit => {
     if (c.cat) cats[id] = c.cat;
     const near = (c.like || []).find(([x, s]) => s >= .3 && x.type !== "worklist" && node(x.id)); if (near) { n.out = [...(n.out || []), [near[0].id, "related"]]; const m = node(near[0].id); m.back = [...(m.back || []), [id, "related"]]; }
     M.nodes.push(n);
-    if (type === "habit") M.day.habits.push({ id, title: c.title, dots: [...Array(35).fill("none"), "pending"], at: (/(\d\d:\d\d)$/.exec(c.repeats || "") || ["", ""])[1], due: true, week: c.perWeek || 0, state: "open", sum: "No record yet", star: false, focus: false, tip: "Early days: tick it on today's page.", run: [0, 1].map(k => ({ now: k, best: k, unit: c.perWeek ? "week" : "day" })) });
+    if (type === "habit") M.day.habits.push({ id, title: c.title, dots: [...Array(35).fill("none"), "pending"], at: (/(\d\d:\d\d)$/.exec(c.repeats || "") || ["", ""])[1], due: true, week: c.perWeek || 0, state: "open", sum: "No record yet", star: false, focus: false, tip: "Early days: tick it on today's page.", past: "p" });
     return n;
   }
   const already = (n, title) => ({ say: `“${title}” is in “${n.title}” already`, node: n.id });
@@ -134,6 +158,35 @@ const Helper = kit => {
     for (const n of where) changed(n.id); const names = [...where].map(n => n.title).join(", ");
     return { ok: true, did: [cut && `Removed ${cut === 1 ? "a line" : cut + " lines"} in ${names}`, rows.length > cut && `Changed ${names}`].filter(Boolean).join(". "), node: [...where][0].id };
   }
+  /* ---- the weekly review: one press on a card, and the way back */
+  const said = new Map(), ENDS = { plan: { pause: "on_hold", drop: "abandoned" }, goal: { pause: "paused", drop: "dropped" }, interest: { pause: "dormant", drop: "retired" }, habit: { pause: "paused", drop: "dropped" } };
+  function week(ev) {
+    const W = M.week, n = node(ev.node), key = ev.node + " " + (ev.text || ""); if (!ev.node) { W.over = ev.state === "over"; return; }
+    if (ev.state === "back") { const back = said.get(key); said.delete(key); if (back) back(); return; }
+    const i = W.asks.findIndex(a => a.id === ev.node && (a.text || "") === (ev.text || "")); if (i < 0 || !n) return;
+    const ask = W.asks.splice(i, 1)[0], x = M.day.habits.find(x => x.id === n.id), todo = node(kit.todo), was = [n.status, x && x.star, M.day.tasks, todo.body, todo.total], s = (ENDS[n.type] || {})[ev.state];
+    if (ev.text && ev.state !== "keep") M.day.tasks = M.day.tasks.filter(t => bare(t.raw) !== bare(ev.text));
+    if (ev.text && ev.state === "monday") { const d = asDay(today()); d.setDate(d.getDate() + 7 - (d.getDay() + 6) % 7); addLine(todo, ev.text.replace(/\s*↻\d+\s*$/, "") + " due:" + local(d)); }
+    if (!ev.text && s) n.status = s; if (ev.state === "star" && x) x.star = true;
+    said.set(key, () => { [n.status, , M.day.tasks, todo.body, todo.total] = was; if (x) x.star = was[1]; W.asks.splice(i, 0, ask); });
+  }
+
+  /* ---- pictures you add here stay in this page */
+  const put = (n, sent, sizes) => { const names = sent.map((p, i) => { const name = `new-${++made}.webp`; pics.set(name, "data:image/webp;base64," + p.full); n.pics = [...(n.pics || []), [name, ...sizes[i]]]; return name; }); changed(n.id); return { ok: true, node: n.id, names, pics: n.pics }; };
+  function picture(ev) {
+    let n = node(ev.node); v++;
+    if (ev.do === "add") {
+      if (n) return put(n, ev.pics, ev.sizes);
+      if (ev.text) { const id = "c" + ++made; waiting.set(id, { text: ev.text, with: ev }); return { ok: true, id }; }
+      const d = new Date(), a = node(ev.area); n = newNote({ kind: "note", title: `Picture, ${d.getDate()} ${d.toLocaleDateString("en-GB", { month: "long", year: "numeric" })}`, text: "" }, { bare: true, area: a ? a.id : null }); return put(n, ev.pics, ev.sizes);
+    }
+    const all = (n && n.pics) || [], at = all.findIndex(p => p[0] === ev.name);
+    if (ev.do === "back" && off.has(ev.name)) n.pics = [...all.slice(0, ev.at), off.get(ev.name), ...all.slice(ev.at)];
+    else if (at < 0) return no("that picture is not on this note");
+    else { off.set(ev.name, all[at]); const rest = all.filter((_, i) => i !== at); n.pics = ev.do === "top" ? [all[at], ...rest] : rest; }
+    changed(n.id); return { ok: true, node: n.id, at, pics: n.pics };
+  }
+  const off = new Map();
   const keep = (what = "u") => { const was = copy(M), key = what + ++made; undos.set(key, was); return key; };
 
   /* ---- the questions the sample can answer. On a real computer an AI reads the notes; these were written beforehand */
@@ -152,10 +205,15 @@ const Helper = kit => {
         if (n && n.type === "worklist") { const L = n.body.split("\n"), i = L.findIndex(l => { const m = /^\s*[-*] \[([ xX-])\] (.*)$/.exec(l); return m && bare(m[2]) === bare(ev.text) && (m[1] === " ") === done; }); if (i >= 0) { L[i] = L[i].replace(/\[[ xX-]\]/, done ? "[x]" : "[ ]"); n.body = L.join("\n"); n.done = Math.max(0, (n.done || 0) + (done ? 1 : -1)); changed(n.id); } }
       }
       if (ev.do === "open" && n && !ev.text) n.sens = false;
+      if (ev.do === "week") week(ev);
       return { ok: true, v, was, did };
     },
     add({ text }) { const id = "c" + ++made; waiting.set(id, text); return { ok: true, id }; },
-    filed(id) { const text = waiting.get(id); waiting.delete(id); v++; return { ok: true, told: text ? file(text) : [{ say: "Saved", node: null }] }; },
+    filed(id) {
+      const x = waiting.get(id), text = x && (x.text || x); waiting.delete(id); v++; const told = text ? file(text) : [{ say: "Saved", node: null }], n = x && x.with && node(told[0].node);
+      if (n) put(n, x.with.pics, x.with.sizes); return { ok: true, told };
+    },
+    picture,
     change(ev) {
       if (ev.undo != null) { const was = undos.get(ev.undo); if (!was) return no("that can't be undone from here any more"); undos.delete(ev.undo); M = was; v++; return { ok: true, did: ev.undo[0] === "d" ? "Taken back. The suggestion is on the list again" : "Put back as it was" }; }
       if (!ev.rows) return look(ev.text);
@@ -183,7 +241,7 @@ const Helper = kit => {
       const boxes = n.body.match(/^\s*[-*] \[[ xX]\] /gm) || []; n.total = boxes.length; n.done = boxes.filter(b => !b.includes("[ ]")).length; changed(n.id); v++; return { ok: true, did: "text" };
     },
     ask: ({ q }) => reply(q),
-    private(id) { const n = node(id); return !n ? no("it is not there any more") : may(id) ? { ok: true, body: n.body, for: id } : { locked: id }; },
+    private(id) { const n = node(id); return !n ? no("it is not there any more") : may(id) ? { ok: true, body: n.body, pics: n.pics || [], for: id } : { locked: id }; },
     unlock({ pin, for: what }) { if (pin !== PIN) return no(`that is not it. In this sample the PIN is ${PIN}`); open.set(what, Date.now() + 3e5); return { ok: true, for: 300 }; },
     lock({ for: what } = {}) { what ? open.delete(what) : open.clear(); return { ok: true }; },
     backup: () => no("This is a sample, so nothing was copied."),
@@ -192,7 +250,7 @@ const Helper = kit => {
   const PAUSE = { filed: 450, ask: 700, backup: 500, change: 120 };
   const ask = (where, what) => { const [name, id] = where.split("/"); return DO[name] ? DO[name](id === undefined ? what : decodeURIComponent(id)) : no("the sample can't do that"); };
   return {
-    data, sorter, ask, node, about: id => kit.categories[id].name,
+    data, sorter, ask, node, picture: name => pics.get(name.replace("-s.", ".")) || "", about: id => kit.categories[id].name,
     /* as the page calls it */
     async fetch(where, how = {}) {
       const name = where.split("/")[0]; if (PAUSE[name]) await new Promise(f => setTimeout(f, PAUSE[name]));

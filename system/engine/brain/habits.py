@@ -221,14 +221,26 @@ def _weekly(s: Stats, recs: list[Record], closed: list[Record], today: date, tar
         s.misses_in_row += 1
 
 
-def streak(s: Stats, today: date, done: bool | None = None) -> dict:
-    """{now, best, unit}: days in a row, or weeks that reached their number. `done` asks what it
-    would be with today ticked or not. A skipped day, and a day the habit was not due or had no
-    page, neither counts nor ends it."""
+def _states(s: Stats, today: date, done: bool | None) -> dict[date, str]:
     state = {r.day: r.state for r in s.long}
     if done is not None:
         state[today] = "done" if done else "pending"
-    now = best = 0
+    return state
+
+
+def runs(s: Stats, today: date, done: bool | None = None) -> tuple[list[tuple[int, date, date]], int]:
+    """Every streak there was, (how long, first day, last day), oldest first, and how long the one is that still goes
+    on (then it is the last). Days in a row, or weeks that reached their number. A skipped day, and a day the habit
+    was not due or had no page, neither counts nor ends one. `done` asks what it would be with today ticked or not."""
+    out: list[tuple[int, date, date]] = []
+    now, since, last = 0, today, today
+
+    def over():
+        nonlocal now
+        if now:
+            out.append((now, since, last))
+        now = 0
+    state = _states(s, today, done)
     if s.per_week:
         weeks: dict[date, int] = {}
         for d, st in state.items():
@@ -239,15 +251,64 @@ def streak(s: Stats, today: date, done: bool | None = None) -> dict:
         first, this = min(weeks, default=today), today - timedelta(days=today.weekday())
         for monday in sorted(weeks):
             if weeks[monday] >= s.per_week:
-                now += 1
+                now, since, last = now + 1, since if now else monday, min(monday + timedelta(days=6), today)
             elif monday not in (first, this):       # a first week that began halfway, and this one, are not over
-                now = 0
-            best = max(best, now)
-        return {"now": now, "best": best, "unit": "week"}
-    for d in sorted(state):
-        now = now + 1 if state[d] == "done" else 0 if state[d] == "missed" else now
-        best = max(best, now)
-    return {"now": now, "best": best, "unit": "day"}
+                over()
+    else:
+        for d in sorted(state):
+            if state[d] == "done":
+                now, since, last = now + 1, since if now else d, d
+            elif state[d] == "missed":
+                over()
+    return ([*out, (now, since, last)] if now else out), now
+
+
+def streak(s: Stats, today: date, done: bool | None = None) -> dict:
+    """{now, best, unit}: the streak that goes on, and the longest there was."""
+    every, now = runs(s, today, done)
+    return {"now": now, "best": max((r[0] for r in every), default=0), "unit": "week" if s.per_week else "day"}
+
+
+def history(s: Stats, today: date, done: bool | None = None) -> dict:
+    """What the page tells about one habit beyond the last weeks: the longest streaks with their dates, how each
+    weekday goes, the share of the last 30 days, and one sentence. Only from ticks, so nothing private is in it."""
+    now, all_runs = streak(s, today, done), runs(s, today, done)[0]
+    top = sorted(all_runs, key=lambda r: (-r[0], -r[2].toordinal()))[:3]
+    seen = [(d, st) for d, st in _states(s, today, done).items() if st == "done" or st in ("missed", "skipped") and d < today]
+    by = [[st == "done" for d, st in seen if d.weekday() == wd] for wd in range(7)]
+    week = [round(100 * sum(x) / len(x)) if len(x) >= 2 else None for x in by]
+    near = [st == "done" for d, st in seen if (today - d).days < 30]
+    if s.per_week:
+        had, due = s.windows.get(30, (0, 0))
+        share = round(100 * had / due) if due else None
+    else:
+        share = round(100 * sum(near) / len(near)) if near else None
+    rated, low = [(r, wd) for wd, r in enumerate(week) if r is not None], None
+    if len(seen) >= 14 and len(rated) >= 2 and not s.per_week:
+        rate, wd = min(rated)
+        low = wd if rate <= 100 * sum(st == "done" for _, st in seen) / len(seen) - 15 else None
+    many = lambda n: f"{n} {now['unit']}{'' if n == 1 else 's'}"
+    left = now["best"] - now["now"] + 1
+    say = [f"{WEEKDAYS[low]} are the weak spot."] if low is not None else []
+    if not now["best"]:
+        say.append(f"Your first {now['unit']} starts now.")
+    elif not now["now"]:
+        say.append(f"You had {many(now['best'])} in a row before, so you can do it again. Start today.")
+    elif now["now"] < now["best"]:
+        say.append(f"{left} more {now['unit']}{'' if left == 1 else 's'} and this is your longest streak ever.")
+    elif len(all_runs) > 1:
+        say.append("This is your longest streak so far.")
+    else:
+        say.append(f"Every {now['unit']} makes the tree a little taller.")
+    return {"top": [[n, a.isoformat(), b.isoformat(), bool(now["now"]) and (n, a, b) == all_runs[-1]] for n, a, b in top], "week": week if len(seen) >= 14 else [],
+            "low": low, "share": share, "say": " ".join(say)}
+
+
+def ribbon(s: Stats, today: date, back: int = 400) -> str:
+    """One letter for each day up to today: d done, s skipped, m missed, p still open, . nothing."""
+    states = {r.day: r.state for r in s.long}
+    first = max(min(states, default=today), today - timedelta(days=back))
+    return "".join(states.get(first + timedelta(days=i), ".")[0] for i in range((today - first).days + 1))
 
 
 def streak_text(s: Stats, today: date) -> str:

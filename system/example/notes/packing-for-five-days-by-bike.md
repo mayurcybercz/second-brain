@@ -7,11 +7,12 @@ category: travel
 tags:
   - cycling
 created: '@-49 09:00'
-updated: '@-21 18:30'
+updated: '@-8 18:30'
 author: human
 links:
   - rel: supports
     to: x-coast
+pictures: [2026-12-01-88e8d97c0544.webp]
 ---
 
 # Packing for five days by bike

@@ -11,7 +11,7 @@ from unittest import mock
 
 from test_organize import NOW, Base
 
-from brain import helper
+from brain import helper, live
 from brain.config import Brain
 from brain.lock import writing
 from brain.vault import Vault
@@ -90,6 +90,12 @@ class Helper(Base):
         self.assertEqual((head["X-Frame-Options"], head["Referrer-Policy"], head["Access-Control-Allow-Origin"]), ("DENY", "no-referrer", None))
         self.assertEqual(self.server.server_address[0], "127.0.0.1")
 
+    def test_the_tab_has_its_icon_and_the_file_asks_for_nothing(self):
+        self.assertIn('<link rel="icon" href="icon-192.png">', self.call("")[1])
+        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{self.port}/{self.key}/icon-192.png", timeout=20) as r:
+            self.assertEqual((r.status, r.headers["Content-Type"], r.read(4)), (200, "image/png", b"\x89PNG"))
+        self.assertNotIn("icon-192.png", self.read("derived/brain.html"))
+
     def test_a_click_is_saved_at_once_and_shown_on_the_next_load(self):
         status, text, _ = self.tick()
         self.assertEqual((status, json.loads(text)["ok"]), (200, True))
@@ -143,6 +149,27 @@ class Helper(Base):
         held.wait(5)
         self.assertTrue(json.loads(self.tick()[1])["ok"])
         self.assertEqual(done, ["command"])
+
+
+class Fresh(Base):
+    def test_a_change_during_a_rebuild_is_seen_right_after(self):
+        """The evening's upkeep writes down that it is done just when the page is drawn again."""
+        keeper = helper.Keeper(lambda: Brain(self.root, now=NOW))
+        first, draw = keeper.fresh(), helper.derive.generate
+
+        def slowly(*a, **k):
+            r = draw(*a, **k)
+            live.remember(self.brain, on="2026-12-01T10:00:00+00:00")       # after the page was drawn, before the rebuild is over
+            return r
+        (self.root / "notes").mkdir(exist_ok=True)
+        (self.root / "notes" / "new.md").write_text("---\nid: n-new\ntype: note\ntitle: New\nstatus: active\n---\n\nwords\n", encoding="utf-8")
+        with mock.patch.object(helper.derive, "generate", side_effect=slowly):
+            second = keeper.fresh()
+        self.assertNotEqual(first, second)
+        third = keeper.fresh()
+        self.assertNotEqual(second, third)
+        self.assertIn(b'"live":{"on":true', keeper.data())
+        self.assertEqual(keeper.fresh(), third)                             # and then it is quiet again
 
 
 class Life(Base):

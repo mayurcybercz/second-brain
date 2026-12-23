@@ -11,14 +11,15 @@ browser, with a sample brain to click around in. Nothing to install.
 
 - **Your notes are plain text files** in a folder you own. No account, no server, no database.
 - **It keeps itself in order.** A small engine files, links, repairs and archives. It never deletes, and it never
-  rewrites your words.
-- **AI is optional** and off at first. It may suggest; you decide. Private notes stay on your computer.
+  rewrites your words. On Windows it can do its evening upkeep by itself.
+- **AI is optional** and off at first. It may suggest; you decide. No AI on somebody else's computer gets a private note, or any picture.
 
 | | |
 | --- | --- |
-| ![The Brain tab: seven areas of life side by side](docs/brain.png) | ![The mind map: a brain of threads with every note around it](docs/mind-map.png) |
+| ![The Brain tab: one wall of note cards, some with pictures](docs/brain.png) | ![The mind map: a brain of threads with every note around it](docs/mind-map.png) |
+| ![Habits in detail: a tree for each, its streak, its months and which weekdays work](docs/habits.png) | ![The weekly review: what you did, then a few questions with one press each](docs/week.png) |
 
-Everything in these pictures is invented. You can walk around in that same example brain in two minutes.
+Everything in these pictures is invented, and the pictures on the notes were drawn for them. You can walk around in that same example brain in two minutes.
 
 ## The idea, and where it comes from
 
@@ -113,14 +114,23 @@ More about this: [system/classify/README.md](system/classify/README.md).
 | Tab | What it is for |
 | --- | --- |
 | **Daily life** | today, your habits, and an island with a place for to-dos, shopping, routines, films and scratch notes |
-| **Brain** | every area of your life as a place, with its goals, plans, ideas and notes |
+| **Brain** | one wall of cards with your goals, plans, ideas and notes. A card has the shape of its picture; the buttons on top show one area of your life |
 | **Mind map** | how everything hangs together; click an area to fly there |
 | **Sync** | what the brain suggests, shown before and after: *Approve*, *Not now* or *No thanks* |
 
 `A` adds, corrects and removes ("remove umbrella", "change the rent to 700"). `/` searches. Click a note to read it, *Edit* to change
 it as it looks. The sun button chooses day or night, and *Calm* stops all movement.
 
-A star in front of a habit gives it a tracker with five weeks and its streak. Everything saves at once, as long as you opened the page with
+**Pictures:** paste one, drop it on the page, or choose it. With a note open it goes on that note; otherwise it becomes a card of
+its own. The page makes it smaller first, which also removes the place a camera writes into it. No AI is ever shown a picture.
+
+**Habits:** a star in front of one gives it a tracker with five weeks and its streak. *In detail* shows each habit as a tree that grows with
+every day in a row, with its months, its weekdays and its longest streaks.
+
+**Your week:** from Saturday, Daily life offers a short look back: the week in numbers, then at most six questions, one at a time. A task
+that keeps moving, a plan that stands still, a habit that does not stick: keep it, pause it or drop it with one press.
+
+Everything saves at once, as long as you opened the page with
 `./brain ui`: that starts a small helper on your computer, which stops by itself after you close the page.
 
 ## Day by day
@@ -128,11 +138,29 @@ A star in front of a habit gives it a tracker with five weeks and its streak. Ev
 `./brain ui` (or `./brain today`) closes yesterday, carries open tasks forward and opens today's page. Day pages are the only
 temporary part: they are archived after 30 days. End a line with `#keep` to keep it for good.
 
-Once a week, `./brain cycle weekly` prepares a short review: what moved, what waits, which habit needs help, and
-a few old ideas brought back. To let the upkeep run by itself:
+`./brain cycle daily` is the upkeep: it repairs, files and links. `./brain cycle weekly` also writes a longer review as a text:
+what moved, what waits, which habit needs help, and a few old ideas brought back.
 
-- **macOS, Linux** (`crontab -e`): `30 21 * * * cd ~/my-brain && ./brain cycle daily >> system/log/cron.log 2>&1`
-- **Windows**: Task Scheduler, a daily task that starts `brain.cmd` in this folder with `cycle daily`
+### Let it look after itself
+
+Nothing runs by itself until you say so.
+
+**Windows:** `.\brain.cmd live on`. From then on Windows prepares today's page in the morning and does the upkeep at 21:30, and
+the backup after it, if you set one up. On Saturday the weekly review comes with it. What was missed because the computer was off, or
+because you were playing a game, is made up for. The page's helper then also starts when you sign in and stays ready, for your phone too.
+
+- `.\brain.cmd live` says when each part last ran, and `live off` ends it.
+- It adds two small tasks to Windows' Task Scheduler, for your account only, without administrator rights.
+- Times, the day of the review, and whether Tailscale or Google Drive should open with it: `live:` in `system/config.yaml`.
+
+**macOS, Linux:** `live` works on Windows only. Two lines in your crontab (`crontab -e`) do the same work, if the computer is on at that time:
+
+```
+30 21 * * 0-5 cd ~/my-brain && ./brain cycle daily >> system/log/cron.log 2>&1
+30 21 * * 6 cd ~/my-brain && ./brain cycle weekly >> system/log/cron.log 2>&1
+```
+
+And one more, if you set up backups: `0 22 * * * cd ~/my-brain && ./brain backup >> system/log/cron.log 2>&1`
 
 ## AI
 
@@ -162,6 +190,12 @@ point it at [AGENTS.md](AGENTS.md).
 Set *private* on a note, or end a line with `#private`. The page then asks for a PIN each time you open it, and no AI
 outside your computer ever sees it. What looks like money, health or a password is marked by itself; one click undoes that.
 
+> **The pictures of a private note show without the PIN**, on the computer and on the phone. Only its words are locked. So a photo of a passport or
+> a bank letter can be seen by whoever looks at your page, even on a private note.
+
+Two kinds of pictures do wait for the PIN: those on a note that holds a password or the like *in its words*, and on the phone those on a day page. If you
+want all of them locked, it is one line: `holds` in `system/engine/brain/phone.py`.
+
 The PIN covers the page, **not the files**. Anyone who can open this folder can read them. Use your computer's disk encryption
 (BitLocker, FileVault, LUKS) for that.
 
@@ -177,10 +211,12 @@ Nothing sits on a server.
 
 When the computer is off, the phone shows the last copy of your notes, today's tasks and your habits. What you add, tick or change
 waits there and goes out when the computer is back. If a note was changed in both places, *Sync* shows both and you choose.
-Asking, *remove …* and *change …* need the computer.
+Asking, *remove …* and *change …* need the computer. The weekly review works without it.
+
+**Pictures** come along too. Share one from your gallery to *Second brain*, and it asks which note it belongs to.
 
 **Private notes** and day pages are in that copy too, but locked: your PIN opens one at a time, and what you change in them waits
-locked. A note that holds a password never goes there. What you *add* waits unlocked until it is sent, also with `#private`.
+locked. A note that holds a password never goes there. Pictures of private notes lie there open, as on the page. What you *add* waits unlocked until it is sent, also with `#private`.
 
 How good is that lock? It stops whoever finds the phone. An expert who gets the data out of it can try every PIN of 4 digits in
 seconds and of 8 in hours; 12 digits take years (our estimates). So take a longer one, and keep the phone's own screen lock on:
@@ -195,12 +231,15 @@ An iPhone can open the page in its browser, but nobody has tested it yet.
 
 ## Backups
 
+> **Git does not keep your pictures.** The folder `pictures/` is left out of the history, because pictures would make it grow for good. Without a
+> backup, or a copy you make yourself, they exist only once.
+
 Off until you choose a place. Copies are locked with your password (AES-256) before they leave your computer, and each one is
 opened again to prove that it works.
 
 1. In `system/config.yaml`, under `backup:`, set `folder:` to `google drive`, or to any folder: one that Dropbox or iCloud uploads, or a USB disk.
 2. `./brain backup --set-password`. **Write it down.** Nobody can reset it.
-3. `./brain backup`, or *Back up now* on the page. `./brain backup --check` opens the newest copy and compares it with your brain.
+3. `./brain backup`, or *Back up now* on the page. With `live on` (Windows) a copy is made every evening. `./brain backup --check` opens the newest copy and compares it with your brain.
 
 `HOW TO RESTORE.txt` beside the copies says how to get everything back on a new computer, even without this engine. It needs
 `gpg`: Git for Windows brings it, macOS has `brew install gnupg`, and most Linux systems have it already.
@@ -240,6 +279,7 @@ Watch it repair itself: `./brain demo ../practice` makes a brain full of deliber
 | `approve <id>`, `reject <id>` | decide a suggestion |
 | `graph <id>`, `log` | what a note is linked to; recent events |
 | `backup`, `phone` | locked copies; connected phones and the PIN |
+| `live on`, `live off`, `live` | look after itself on Windows; stop that; how it last went |
 | `setup`, `example <folder>`, `demo <folder>` | check this folder; an example brain; a broken one to mend |
 
 `./brain <command> --help` shows the options of each.
@@ -251,6 +291,7 @@ areas/ goals/ plans/ habits/ worklists/ schedules/              what you do
 ideas/ research/ philosophies/ collections/ interests/ notes/   what you think and keep
 days/                 one temporary page per day
 inbox/ sources/       exactly what you put in; never changed
+pictures/             the pictures on your notes; not in git
 archive/              finished things; links to them still work
 derived/              made by the engine: the page, now, today, habits, review, health
 system/               settings, rules, history, and the engine itself

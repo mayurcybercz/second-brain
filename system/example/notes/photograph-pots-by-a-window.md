@@ -7,11 +7,12 @@ category: creativity
 tags:
   - pottery
 created: '@-37 09:00'
-updated: '@-34 18:30'
+updated: '@-1 18:30'
 author: human
 links:
   - rel: supports
     to: x-site
+pictures: [2026-12-01-522757078c3f.webp]
 ---
 
 # Photograph pots by a window

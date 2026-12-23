@@ -22,7 +22,7 @@ from collections import Counter
 from pathlib import PurePosixPath
 
 from . import days
-from . import ai, homes, privacy
+from . import ai, homes, pictures, privacy
 from .classify import EXPLICIT, KIND_TYPE, LABEL_STOP, Classification, Corpus, get_classifier, tokens
 from .lint import INJECTION_RX
 from .model import Node, parse_markdown
@@ -241,6 +241,9 @@ class Organizer:
             ntype, backend = {"task": "worklist", "log": "note"}.get(cls.kind) or KIND_TYPE[cls.kind], cls.backend
             if self.brain.by_type.get(ntype) is None or self.brain.by_type[ntype].temporary:
                 ntype = "note"
+        shown = pictures.named(cap)
+        if shown and ntype not in ("idea", "goal", "plan", "philosophy", "interest", "research"):
+            ntype = "note"                      # words that came with a picture are about the picture: no list or habit is made of them
         if ntype != "interest":
             cls.new_category = None
         category = self.category_for(cls)
@@ -249,6 +252,8 @@ class Organizer:
         fields = {"horizon": "year"} if ntype == "goal" else {}
         if cap.fm.get("source"):
             fields["source"] = str(cap.fm["source"])
+        if shown:
+            fields["pictures"] = shown
         body = f"\n# {title}\n\n{text}\n" if text else f"\n# {title}\n"
         node = self._new(ntype, title, fields, body, category, tags, [{"rel": "derived_from", "to": cap.id}])
         self.rec(node.id)["confidence"] = 1.0 if backend == "you" else cls.confidence
@@ -587,7 +592,7 @@ class Organizer:
     # ------------------------------------------------------------ 4. labelling
     def labellable(self, n) -> bool:
         ch = self.vault.charter(n)
-        return not ch.raw and not ch.temporary and not n.archived and n.type != "worklist"
+        return not ch.raw and not ch.temporary and not n.archived and n.type != "worklist" and not pictures.wordless(n)
 
     def label_all(self):
         clf = self.classifier(fresh=True)

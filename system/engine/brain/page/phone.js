@@ -3,7 +3,7 @@
    and so are changes to it (lockbox.js): the PIN opens one note at a time, and it leaves the screen when the time is up.
    h(), icon(), say() and the rest come from page.js, so call them only inside functions. */
 const Phone = (() => {
-  const LONG = { ask: 100, change: 75, filed: 170, backup: 170, data: 20, keep: 20 };           // seconds to wait for each
+  const LONG = { ask: 100, change: 75, filed: 170, backup: 170, data: 20, keep: 20, picture: 120 };           // seconds to wait for each
   let queue = [], copyOf = null, away = false, keeping = 0, worker = null, install = null, started = false, misses = 0;
   let boxed = false, wanted = false, loaded = null;       // are private notes in the copy; was the PIN just given so that they come; what the note in the editor was like
   const opened = new Map();                               // changes to private notes that the PIN opened, in Sync
@@ -24,12 +24,12 @@ const Phone = (() => {
   /* what touches a private note goes straight to the computer. Without the computer it waits here too, but locked */
   const hot = x => x.do === "open" || x.do === "own" || (/^(tick|add)$/.test(x.do) && x.node && node.has(x.node) && node.get(x.node).sens);
   async function send(where, what) {
-    if (where === "add" || (where === "click" && !hot(what))) {
+    if (where === "add" || (where === "click" && !hot(what)) || (where === "picture" && what.do === "add" && !(what.node && node.has(what.node) && node.get(what.node).held))) {
       const id = what.id || newId(), at = new Date().toISOString(), x = { id, where, what: { ...what, id, at: what.at || at }, at };
       for (let tries = 0; ; tries++) {
         await Waiting.put(x);
         const r = (await flush(id)).get(id);
-        if (!r) { try { await worker?.sync?.register("send"); } catch { /* the page sends it later */ } return { ok: true, waiting: true, id }; }
+        if (!r) { if (where === "picture") Pics.lay(x); try { await worker?.sync?.register("send"); } catch { /* the page sends it later */ } return { ok: true, waiting: true, id }; }
         if (!r.locked || tries) return r;
         if (!await Pin.ask(r.locked)) return { ok: false, why: "It needs your PIN." };
       }
@@ -88,7 +88,7 @@ const Phone = (() => {
     return all;
   }
   const stamp = (n, w) => n.type === "day" ? null : w.date;               // a list says when something was done, a day page needs no date
-  async function unboxed(id) { const x = await inside(id); return x.why ? { ok: false, away: true, why: x.why } : { ok: true, body: x.body, for: id }; }
+  async function unboxed(id) { const x = await inside(id); return x.why ? { ok: false, away: true, why: x.why } : { ok: true, body: x.body, for: id, pics: await Pics.unlocked(id, x.pics) }; }
   /* a change to a private note waits locked. It takes in what already waited for the same note */
   async function holdLocked(what) {
     const id = what.node, why = await key(id); if (why) return { ok: false, away: true, why };
@@ -179,7 +179,7 @@ const Phone = (() => {
   /* ---- the data: live from the computer, or the last copy */
   function use(data, kept) {
     take(data); copyOf = kept || null; opened.clear();
-    for (const x of queue) if (!x.failed && (kept || !x.sent)) x.where === "click" ? lay(x.what) : x.where === "edit" && layEdit(x.what);      // what you did stays done
+    for (const x of queue) if (!x.failed && (kept || !x.sent)) x.where === "click" ? lay(x.what) : x.where === "edit" ? layEdit(x.what) : x.where === "picture" && Pics.lay(x);      // what you did stays done
   }
   async function again(extra = {}) {
     let r = null;
@@ -200,6 +200,7 @@ const Phone = (() => {
         const from = Date.now(), r = await call("keep");
         if (!r.data) return;
         await Waiting.keep({ data: r.data, at: from }); boxed = !!r.data.box;
+        Pics.keep(r.data).catch(() => {});                 // the rest the next time
         if (boxed) $(".slab.once")?.remove();
         if (boxed && wanted) { wanted = false; say("Your private notes are on this phone now, locked with your PIN."); if (!midway()) refresh(); }
         for (const x of await Waiting.all()) if (x.sent && x.sent < from) await Waiting.drop(x.id);
@@ -237,7 +238,7 @@ const Phone = (() => {
   let gate = null;
   function unpaired() {
     if (gate) return;
-    Waiting.wipe(); Box.shut(); boxed = started = false;
+    Waiting.wipe(); Pics.wipe(); Box.shut(); boxed = started = false;
     gate = h("section", { class: "gate" }, scene("lake"), h("div", { class: "gatebody" }));
     document.body.append(gate); askCode();
   }
@@ -255,7 +256,7 @@ const Phone = (() => {
   }
 
   /* ---- what the phone adds to the page */
-  const words = x => x.where === "add" ? x.what.text.split("\n")[0].slice(0, 120) : x.where === "edit" && !x.failed ? `“${x.what.title}”, changed` : null;
+  const words = x => x.where === "add" ? x.what.text.split("\n")[0].slice(0, 120) : x.where === "edit" && !x.failed ? `“${x.what.title}”, changed` : x.where === "picture" ? `${x.what.pics.length > 1 ? plural(x.what.pics.length, "picture") : "A picture"}${x.what.node && node.has(x.what.node) ? ` for “${node.get(x.what.node).title}”` : ""}` : null;
   /* takes something off the waiting list; one press brings it back */
   async function drop(x, said) {
     await Waiting.drop(x.id); await reload();
@@ -354,8 +355,31 @@ const Phone = (() => {
     if (started) return;
     started = true; Pin.start();
     if (location.hash === "#shared") { history.replaceState(null, "", "#daily"); route(); say(waitingNow().length && away ? "Kept on this phone. It goes to your computer when it is back." : "Added. It is finding its place."); }
+    if (location.hash === "#pick") { history.replaceState(null, "", "#daily"); route(); }
     if (location.hash === "#missed") { history.replaceState(null, "", "#daily"); say("That share didn't come through. Please share it once more."); }
-    flush();
+    flush(); pick();
+  }
+  /* pictures that another app shared: which note do they belong to? They stay until you choose, or close this */
+  let picking = false;
+  async function pick() {
+    const s = picking ? null : await Waiting.shared().catch(() => null); if (!s) return;
+    picking = true;
+    const urls = s.files.map(f => URL.createObjectURL(f)), many = urls.length > 1;
+    const words = h("input", { type: "text", maxlength: 300, placeholder: "A name, if you like", "aria-label": "A name for it, if you like", autocomplete: "off", value: s.text.replace(/\s+/g, " ") });
+    const find = h("input", { type: "search", placeholder: "Find a note", "aria-label": "Find a note", autocomplete: "off", oninput: () => list() }), rows = h("div", { class: "rows" }), own = h("button", { class: "btn main", type: "submit" }, many ? "One new card" : "A new card");
+    const may = D.nodes.filter(n => !n.raw && !n.arch && !D.hidden.includes(n.type)).sort((a, b) => (b.updated || "").localeCompare(a.updated || ""));
+    const list = () => { const q = find.value.trim().toLowerCase().split(/\s+/), hit = may.filter(n => q.every(w => n.title.toLowerCase().includes(w))); rows.replaceChildren(...hit.slice(0, 25).map(n => h("button", { type: "button", onclick: () => go({ node: n.id }) }, h("span", { class: "pic" }, n.held ? icon("lock") : Pics.face(n, sceneOf(n), true)), h("span", null, n.title, n.sens && icon("lock", "Private")))), hit.length ? "" : h("p", { class: "empty" }, "No note is called that.")); };
+    const go = async to => {
+      box.inert = true; say(many ? "Adding your pictures…" : "Adding your picture…");
+      const p = await Pics.ready(s.files), ok = p.length && await Pics.put(p, to);
+      box.inert = false;
+      if (ok || !p.length) { await Waiting.share(null); box.close(); }
+    };
+    const box = h("dialog", { class: "pick", "aria-label": "Where should it go?", oncancel: () => Waiting.share(null), onclose: () => { picking = false; urls.forEach(u => URL.revokeObjectURL(u)); box.remove(); } },
+      h("div", { class: "slabhead" }, h("h2", null, many ? `Where should these ${urls.length} pictures go?` : "Where should this picture go?"), h("button", { class: "round", type: "button", "aria-label": "Don't add it", title: "Don't add it", onclick: async () => { await Waiting.share(null); box.close(); } }, icon("close"))),
+      h("div", { class: "pickpics" }, urls.map(u => h("img", { src: u, alt: "" }))),
+      h("form", { class: "adder", onsubmit: e => { e.preventDefault(); go({ text: words.value.trim() }); } }, words, own), h("h3", null, "Or on a note"), find, rows);
+    list(); document.body.append(box); box.showModal(); own.focus();
   }
   function start() {
     dock();
@@ -370,6 +394,7 @@ const Phone = (() => {
     if (code) { history.replaceState(null, "", "/"); gate = h("section", { class: "gate" }, scene("lake"), h("div", { class: "gatebody" })); document.body.append(gate); askCode("", code[1]); }
     else begin();
   }
+  addEventListener("hashchange", () => { if (location.hash === "#pick" && started) { history.replaceState(null, "", "#" + (view || "daily")); pick(); } });
   addEventListener("hashchange", () => { if (location.hash === "#shared" && started) { history.replaceState(null, "", "#daily"); flush().then(() => { route(); refresh(); say(away ? "Kept on this phone. It goes to your computer when it is back." : "Added. It is finding its place."); }); } });
   return { send, call, again, unlock, peek: id => Box.has(id) ? unboxed(id) : null, slab, clashes, about, start, undecided: () => undecided().length, waitsFor: id => waitingNow().some(x => x.where === "edit" && x.what.node === id && !x.failed), missed: () => reached(false), get copy() { return !!copyOf; } };
 })();

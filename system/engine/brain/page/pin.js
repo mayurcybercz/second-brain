@@ -45,9 +45,9 @@ const Pin = (() => {
   }
   /* a note's private text, or what a suggestion changes in one */
   function put(n, r) {
-    const was = { body: n.body, hid: n.hid, why: n.why, ops: n.ops };
-    if (r.ops) Object.assign(n, { why: r.why, ops: r.ops, hid: false }); else Object.assign(n, { body: r.body, hid: 0 });
-    shown.set(n.id, { what: r.for, back: () => Object.assign(n, r.ops ? { why: was.why, ops: was.ops, hid: true } : { body: was.body, hid: was.hid }) });
+    const was = { body: n.body, hid: n.hid, why: n.why, ops: n.ops, pics: n.pics };
+    if (r.ops) Object.assign(n, { why: r.why, ops: r.ops, hid: false }); else Object.assign(n, { body: r.body, hid: 0 }, n.held ? { pics: r.pics } : {});
+    shown.set(n.id, { what: r.for, back: () => { if (!r.ops && n.held) Pics.forget(n.pics); Object.assign(n, r.ops ? { why: was.why, ops: was.ops, hid: true } : { body: was.body, hid: was.hid, ...(n.held ? { pics: was.pics } : {}) }); } });
     if (!open.has(r.for)) note(r.for, 300);
   }
   /* the page may have taken in new data while the PIN was typed: then this is another object */
@@ -75,7 +75,7 @@ const Pin = (() => {
     /* something else that has to go when the time for `what` is up */
     cover(id, what, back) { shown.set(id, { what, back }); if (!open.has(what)) note(what, 300); },
     /* a private note you just changed, while it stands open: this is its text now, and nothing of it stays behind */
-    now(id, body) { const s = shown.get(id), n = node.get(id); if (s) { Object.assign(n, { body, hid: 0 }); s.back = () => { delete n.body; delete n.hid; }; } },
+    now(id, body) { const s = shown.get(id), n = node.get(id); if (s) { Object.assign(n, { body, hid: 0 }); s.back = () => { if (n.held) { Pics.forget(n.pics); delete n.pics; } delete n.body; delete n.hid; }; } },
     /* the note was closed, or another one opened */
     closeNotes() {
       let some = false;

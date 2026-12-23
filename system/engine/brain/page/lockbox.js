@@ -52,6 +52,8 @@ const Box = (() => {
     has: what => open.has(what), shut: what => { what ? open.delete(what) : open.clear(); }, there: async () => !!await last(),
     /* one note's text and what changing it takes; null when it is not in the box */
     async note(id, what) { const { box, key } = await now(what); return box.notes[id] ? read(await unseal(key, box.notes[id], "note:" + id)) : null; },
+    /* one of its pictures, as bytes. `mark` is what the copy calls it */
+    async picture(mark, sealed, what) { const { key } = await now(what); return unseal(key, sealed, "picture:" + mark); },
     /* a change to a private note, for the waiting list, and back again. An older one may need the key from before a new PIN */
     async lock(edit, what) { const { box, key } = open.get(what); return { id: edit.id, node: edit.node, title: edit.title, box: box.id, sealed: await seal(key, enc(JSON.stringify(edit)), "edit:" + edit.id) }; },
     async change(x, what) {

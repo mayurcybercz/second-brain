@@ -9,6 +9,7 @@ tags:
 created: '@-200 09:00'
 updated: '@-25 18:30'
 author: human
+pictures: [2026-12-01-88e8d97c0544.webp]
 ---
 
 # Travel

@@ -9,6 +9,7 @@ line to system/page/events.jsonl and applies it at once:
     {"id": "…", "at": "…", "do": "tick", "node": "<worklist or day id>", "date": "…", "text": "…", "state": "done"}
 
     {"id": "…", "at": "…", "do": "focus", "node": "<habit id>", "state": "on"}                            show its streak and tracker
+    {"id": "…", "at": "…", "do": "week", "week": "2026-12-26", "node": "…", "text": "…", "state": "keep"} an answer in the weekly review (review.py)
 
 The line is written first, so a click is never lost: if applying it is interrupted,
 the next command picks it up (the registry remembers how far it got). The file is
@@ -20,7 +21,7 @@ import json
 import re
 from datetime import date, timedelta
 
-from . import days, privacy
+from . import days, privacy, review
 from .textparse import find_date
 from .util import iso, parse_date
 from .worklist import DONE_RX, append_item
@@ -30,7 +31,7 @@ NAME = "events.jsonl"
 ACTOR = "you"
 MAX_TEXT = 500
 STATES = ("done", "skipped", "open")
-FIELDS = ("id", "at", "do", "node", "date", "state", "text", "cap")
+FIELDS = ("id", "at", "do", "node", "date", "state", "text", "cap", "week")
 
 
 def path(brain):
@@ -83,7 +84,7 @@ def consume(vault, journal) -> dict:
 
 # ---------------------------------------------------------------- one click
 def _apply(vault, journal, ev: dict) -> tuple[str, str]:
-    todo = {"habit": _habit, "add": _add, "tick": _tick, "open": _open, "focus": _focus, "own": _own}.get(ev.get("do"))
+    todo = {"habit": _habit, "add": _add, "tick": _tick, "open": _open, "focus": _focus, "own": _own, "week": review.answer}.get(ev.get("do"))
     if not todo:
         raise ValueError(f"unknown click {ev.get('do')!r}")
     return todo(vault, journal, ev)

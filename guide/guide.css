@@ -51,6 +51,15 @@
 .onehabit b{font-size:17px}.onehabit small{color:var(--soft);font-size:14px}
 .onehabit .ring{grid-row:1/4;grid-column:2;width:52px;height:52px;padding:0;border-radius:50%;background:none;transition:transform .14s var(--out)}.onehabit .ring:active{transform:scale(.92)}.onehabit .ring .icon{width:26px;height:26px;visibility:hidden}
 .onehabit .row14{display:flex;gap:5px;margin-top:4px}.onehabit .row14 i{width:11px;height:11px;border-radius:50%;border:1.5px solid var(--green)}.onehabit .row14 .done{background:var(--green)}.onehabit .row14 .skipped,.onehabit .row14 .none{border-style:dotted}
+/* 12:20, a piece of the wall */
+#guide #pictures>.pins{display:flex;gap:14px;align-items:flex-start;flex:1;width:auto;max-width:690px;padding:0;margin:0 auto;font-size:15px;line-height:1.5}
+.pins .col{flex:1;min-width:0;display:grid;gap:14px}.pins .col:nth-child(2){margin-top:44px}.pins .col:nth-child(3){margin-top:14px}
+#guide .pins .card{text-decoration:none}#guide .pins p{margin-top:3px}#guide .pins h3{font-size:17px}
+/* 13:20, one tree and the days it has */
+.grow{display:grid;grid-template-columns:104px minmax(0,1fr);gap:16px;align-items:end;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.grow .plot{align-self:stretch;display:grid;place-items:end center;border-radius:16px;overflow:hidden;background:linear-gradient(#8fcbe6,#fbe3bd 78%,#6fbf7f 78.5%)}[data-dark] .grow .plot{background:linear-gradient(#16204d,#3f4f95 78%,#2f7d57 78.5%)}
+.grow svg{display:block;width:104px;height:150px}.grow label{font-weight:600}.grow input{display:block;width:100%;height:32px;margin:2px 0 0;accent-color:var(--green)}
+#guide .grow p{margin-top:2px;font-size:15px;line-height:1.45;color:var(--soft)}
 /* 16:10 */
 .moves{list-style:none;display:grid;gap:14px;margin-top:16px!important}.moves small{display:block;font-size:14px;color:var(--soft)}
 .moves .quote{display:block;margin:4px 0 5px;padding:11px 15px;border:1.5px solid var(--ink);border-radius:14px;background:var(--fill);font-weight:600;line-height:1.35}.moves em{font-style:normal;font-size:15.5px}
@@ -61,15 +70,22 @@
 .offer b{display:block}.offer .two{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:10px;font-size:14px;line-height:1.45}.offer .two small{display:block;margin-bottom:3px;font-size:13px;color:var(--soft)}
 .offer .two div{white-space:pre-line;overflow-wrap:anywhere}.offer del{background:var(--cut);text-decoration:none;border-radius:4px;padding:0 2px}.offer ins{background:color-mix(in srgb,var(--green) 26%,transparent);text-decoration:none;border-radius:4px;padding:0 2px}
 .offer .do{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:14px}
-/* 22:30 */
-#guide .veil{margin-top:16px}#guide .veil p{margin-top:6px}
+/* 20:10 */
+.lookback{margin-top:16px;border-radius:18px;background:var(--tint);overflow:hidden}
+.lookback .week{display:flex;flex-wrap:wrap;gap:4px 18px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:14px;color:var(--soft)}.lookback .week b{font:700 17px/1.2 var(--head);color:var(--green)}
+.lookback .one{padding:14px 16px 16px;min-height:158px;display:flex;flex-direction:column}.lookback .one.turned{animation:deal .38s var(--out)}
+.lookback .one>b{font:700 20px/1.2 var(--head);text-wrap:balance}#guide .lookback .one p{margin-top:5px;font-size:15.5px}
+.lookback .do{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding-top:14px}#guide .lookback .btn{min-height:42px;padding:7px 14px;font-size:15px}
+.lookback form{display:flex;gap:8px;margin-top:auto;padding-top:14px}.lookback input{flex:1;min-width:0;height:42px;padding:0 12px;border:1.5px solid var(--ink);border-radius:12px;background:var(--fill)}
+/* 22:30: its picture shows, its words do not */
+.shutnote{margin-top:16px;border-radius:18px;overflow:hidden;border:1px solid var(--line)}.shutnote img{display:block;width:100%;height:150px;object-fit:cover}#guide .veil p{margin-top:6px}.shutnote .veil{border-radius:0}
 /* 23:10 */
 #guide .phone{margin:0 auto;padding:9px;border-radius:44px;background:#0b1024;box-shadow:0 0 0 1px rgba(190,205,255,.25),0 40px 90px -20px #000;flex:none}
 .phone img{display:block;height:min(74vh,660px);width:auto;border-radius:36px}
 .phones{display:flex;align-items:center;justify-content:center;flex:none;margin:0 auto}#guide .phones .phone{margin:0;position:relative}#guide .phones .back{transform:scale(.86);margin-right:clamp(-120px,calc(9vw - 190px),-60px)}
 /* 02:00 */
-.steps{margin-top:14px!important}.steps li{position:relative;padding:9px 0 9px 30px;border-top:1px solid var(--line);font-size:16px;line-height:1.4}
-.steps li::before{content:"";position:absolute;left:4px;top:12px;width:7px;height:13px;border:solid var(--green);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
+.ticks{margin-top:14px!important}.ticks li{position:relative;padding:9px 0 9px 30px;border-top:1px solid var(--line);font-size:16px;line-height:1.4}
+.ticks li::before{content:"";position:absolute;left:4px;top:12px;width:7px;height:13px;border:solid var(--green);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
 .plain li{padding:9px 0;border-top:1px solid var(--line);font-size:16px;line-height:1.45}.cols .plain{margin-top:14px}
 /* the two parts to read */
 #guide .read{min-height:100vh;padding-right:clamp(16px,12vw,190px)}
@@ -101,10 +117,11 @@
 [data-mode=guide] :is(#web,.web,#island,#stage canvas){touch-action:pan-y!important;cursor:default}
 @media (hover:hover) and (pointer:fine){.rail a:hover span{background:var(--thick)}.tries button:hover,.questions button:hover{text-decoration-thickness:2px}}
 @media (max-width:1249px){
-  .phones{position:relative;right:52px}
+  .phones{position:relative;right:52px}#guide #pictures>.pins{margin:0 46px 0 0}.pins .col:nth-child(3){display:none}
   #guide section[data-web]:not(.read){align-items:flex-end;padding-bottom:60px}#guide section[data-web]:not(.read)>div{width:min(640px,100%)}
 }
 @media (min-width:861px) and (max-width:1249px){#guide .phones .back{display:none}}
+@media (min-width:861px) and (max-width:1010px){.pins .col:nth-child(2){display:none}}
 @media (max-width:860px){
   .rail{display:none}
   #guide{font-size:16px}
@@ -114,7 +131,8 @@
   #guide .first h1{font-size:31px}
   #guide section[data-web]:not(.read){padding-top:86vh;min-height:170vh}#guide section[data-web]:not(.read)>div{width:100%}
   #guide .read{padding:80px 14px}#guide .calmbtn{right:12px;top:12px}
-  .phones{right:0}#guide #pocket{flex-direction:column;align-items:center;justify-content:flex-end;padding-top:90px}#guide .phone{padding:7px;border-radius:32px}.phone img{height:min(46vh,400px);border-radius:26px}#guide .phones .back{margin-right:-64px}
+  .phones{right:0}#guide :is(#pocket,#pictures){flex-direction:column;align-items:center;justify-content:flex-end;padding-top:90px}#guide #pictures>.pins{flex:none;width:100%;gap:9px;margin:0 auto}.pins .col{gap:9px}
+  #guide .phone{padding:7px;border-radius:32px}.phone img{height:min(46vh,400px);border-radius:26px}#guide .phones .back{margin-right:-64px}
   .samplebar span{display:none}.samplebar{padding:6px;left:auto;right:12px;translate:none}
 }
 @media (max-width:700px){.trail::before{left:6px}.trail li{grid-template-columns:minmax(0,1fr);padding-left:32px}.trail li::before{left:0}#guide .trail .here{margin-top:6px}}

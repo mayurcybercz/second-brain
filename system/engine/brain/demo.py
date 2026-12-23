@@ -302,8 +302,8 @@ def build(target: Path, source_root: Path, now: datetime | None = None, git: boo
                          raw_hash=text_hash("\nGardens need a compost heap.\n")),
     }}
     (target / "system/state/registry.json").write_text(json.dumps(registry, indent=1) + "\n", encoding="utf-8", newline="\n")
-    (target / ".gitignore").write_text("__pycache__/\n.DS_Store\n.obsidian/workspace*\nderived/brain.html\n"
-                                       "system/state/helper.*\nsystem/state/writer.lock\nsystem/state/backup.*\n"
+    (target / ".gitignore").write_text("__pycache__/\n.DS_Store\n.obsidian/workspace*\nderived/brain.html\npictures/\n"
+                                       "system/state/helper.*\nsystem/state/*.lock\nsystem/state/backup.*\nsystem/state/live.json\n"
                                        "system/state/ai.json\nsystem/state/ask.json\n", encoding="utf-8", newline="\n")
 
     if git and shutil.which("git"):

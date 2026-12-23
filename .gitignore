@@ -5,18 +5,22 @@ __pycache__/
 system/log/cron.log
 # the visual page: rebuilt on every run, and it holds a full copy of every note
 derived/brain.html
-# the page's helper: its secret address, its notes, and the write lock
+# the page's helper: its secret address, its notes, and the locks
 system/state/helper.json
 system/state/helper.log
-system/state/writer.lock
+system/state/*.lock
 # the backup password (kept by Windows for this account) and when the last copy was made
 system/state/backup.key
 system/state/backup.json
+# whether the brain looks after itself on this computer, and when it last did
+system/state/live.json
 # which AI is resting, and the search index made from the notes
 system/state/ai.json
 system/state/ask.json
 # the phones that are connected, and the fingerprint of the PIN
 system/state/phone.json
 system/state/phone.tmp
+# pictures on notes: they never change, so git leaves them out. Only the locked backup keeps a copy (README.md, Backups)
+/pictures/
 # the guide, built from guide/ (it is published elsewhere)
 guide/out/

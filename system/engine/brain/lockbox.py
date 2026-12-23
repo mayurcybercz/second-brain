@@ -73,6 +73,11 @@ def pack(box: dict, notes: dict[str, dict]) -> dict:
             "notes": {i: seal(key, json.dumps(n, ensure_ascii=False).encode(), "note:" + i) for i, n in notes.items()}}
 
 
+def mark(box: dict, name: str) -> str:
+    """What a private picture is called where it can be seen: nothing about the picture can be read from it."""
+    return hmac.digest(bytes.fromhex(box["key"]), b"picture|" + name.encode(), "sha256").hex()[:16]
+
+
 def change(box: dict | None, ev: dict) -> dict:
     """A change to a private note as it was made on the phone. Only what is inside the seal counts."""
     keys = {**box["old"], box["id"]: box["key"]} if box else {}

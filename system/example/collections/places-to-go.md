@@ -13,6 +13,7 @@ links:
   - rel: serves
     to: x-a-travel
 kind: places
+pictures: [2026-12-01-d49d02e67418.webp]
 ---
 
 # Places to go

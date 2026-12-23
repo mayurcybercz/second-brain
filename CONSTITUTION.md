@@ -2,7 +2,8 @@
 
 The rules of this second brain. They bind every actor: you, any AI agent, and
 the engine. The engine enforces what it can mechanically; agents follow the
-rest. Version 8 (Article 11: what is there already comes first; version 7, Article 8:
+rest. Version 9 (Article 8: the pictures of a private note may show without the PIN; version 8,
+Article 11: what is there already comes first; version 7, Article 8:
 the owner's phone may keep what is private, locked with the PIN). It is yours: change
 an article when you disagree with it, and bump the version so that agents notice.
 
@@ -85,7 +86,9 @@ only by an AI that runs on this computer. They leave it in two ways only: locked
 backup, or to the owner's own phone, which shows them after the PIN and keeps them only
 locked with it. A note that holds a password or the like is never kept there, locked or
 not. One exception: today's tasks and the habits show on that phone without the PIN and are in the copy it
-keeps, unless a task or habit is itself marked private. New text is checked for
+keeps, unless a task or habit is itself marked private. Another, for the page on this computer and on that phone:
+the pictures of a note marked `sensitive: true` show there without the PIN, and its words do not. Beside a password
+or the like, and on a day page on the phone, the pictures wait for the PIN too. No AI is ever shown a picture. New text is checked for
 anything private before a hosted AI may see it; what could not be checked is not
 sent. What the owner says about a note wins over any check.
 

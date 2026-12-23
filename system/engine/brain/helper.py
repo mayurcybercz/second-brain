@@ -40,10 +40,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from socketserver import TCPServer
 
-from . import ai, ask as asking, backup, change, clicks, days, derive, edits, homes, phone, privacy, proposals, ui
+from . import ai, ask as asking, backup, change, clicks, days, derive, edits, homes, phone, pictures, privacy, proposals, ui
 from .journal import Journal, commit
 from .lint import lint
-from .lock import writing
+from .lock import turn, writing
 from .ui import PAGE, Page
 from .util import ME, parse_dt
 from .vault import Vault
@@ -52,11 +52,12 @@ STATE = ("system", "state", "helper.json")      # {port, key}: private to this c
 LOG = ("system", "state", "helper.log")
 HOST = "127.0.0.1"
 PORT = 8377
-MAX_BODY = {"click": 8_192, "add": 400_000, "change": 400_000, "decide": 1_024, "edit": 2_000_000, "ask": 4_096, "backup": 1_024, "bye": 1_024, "stop": 1_024, "phone": 1_024, "unlock": 256, "lock": 256}
+MAX_BODY = {"click": 8_192, "add": 400_000, "change": 400_000, "decide": 1_024, "edit": 2_000_000, "picture": 32_000_000, "ask": 4_096, "backup": 1_024, "bye": 1_024, "stop": 1_024, "phone": 1_024, "unlock": 256, "lock": 256}
 SPILL = 8_000_000           # how much of a refused message is read to its end, so that the page hears why
 TICK = 10                   # seconds between idle checks
 IDLE_TICKS = 180            # 30 minutes without a request: stop (ticks, so a sleeping laptop does not count)
 PHONE_TICKS = 4320          # with a phone connected: 12 hours after the last request
+ALWAYS = float("inf")       # live (live.py): it stays until the computer goes off
 BYE_TICKS = 6               # the page said it was closed: stop after a minute
 FILING_WAIT = 150           # seconds the page waits to hear where something went
 DATA_RX = re.compile(rb'<script id="data" type="application/json">(.*?)</script>', re.DOTALL)
@@ -115,13 +116,14 @@ class Keeper:
         self.lock = threading.RLock()
         self.filing: dict[str, dict] = {}   # {capture id: {done: Event, told or why}}
         self.back: dict[str, list] = {}     # how to undo the last few changes; gone when the helper stops (git has them)
+        self.shown = None                   # which picture is on which note: (the files' state, when it was looked at, {name: notes})
         self.read_at = None                 # what the search index and the privacy check last saw, and when
 
     def signature(self, brain) -> str:
         """Names, times and sizes of every file the page is made from."""
         out = []
         folders = [brain.path(c) for c in brain.charters] + [brain.path("system", "proposals", "pending")]
-        files = [brain.path("system", "config.yaml"), brain.path("system", "taxonomy.yaml"), brain.path(*backup.STATE)]
+        files = [brain.path("system", "config.yaml"), brain.path("system", "taxonomy.yaml"), brain.path(*backup.STATE), brain.path("system", "state", "live.json")]
         for f in folders:
             files += f.rglob("*.md") if f.exists() else []
         for p in files:
@@ -135,16 +137,17 @@ class Keeper:
         return hashlib.sha256(repr(sorted(map(str, out))).encode()).hexdigest()
 
     def rebuild(self, brain):
-        journal = Journal(brain)
+        journal, sig = Journal(brain), self.signature(brain)    # taken before reading: what changes meanwhile shows at the next look
         vault = Vault(brain)
         vault.sync_registry(journal)
-        clicks.consume(vault, journal)
-        if days.enabled(brain) and days.open_today(vault, journal):
+        clicked = clicks.consume(vault, journal)["applied"]
+        if days.enabled(brain) and days.open_today(vault, journal) or clicked:
+            sig = self.signature(brain)                         # these changes are ours
             vault.reload()
             vault.sync_registry(journal)
         derive.generate(vault, lint(vault), journal)
         self.stale.clear()
-        self.sig, self.day = self.signature(brain), brain.clock.today()
+        self.sig, self.day = sig, brain.clock.today()
 
     def fresh(self) -> str:
         """Rebuild if a file or the date changed behind the page's back. Returns the version:
@@ -164,7 +167,7 @@ class Keeper:
             v = self.fresh()
             html = self.make_brain().path(*PAGE.split("/")).read_bytes()
             mark = f'<html data-v="{v}" data-code="{self.code}" '.encode()       # which version this is, made by which code
-            return html.replace(b"<html ", mark, 1)
+            return html.replace(b"<html ", mark, 1).replace(b"<head>", b'<head><link rel="icon" href="icon-192.png">', 1)     # only here: the file on its own loads nothing
 
     def data(self) -> bytes:
         """What an open page needs to show everything as it is now, without loading again."""
@@ -204,7 +207,7 @@ class Keeper:
         """What the PIN shows: a note's whole text, or a suggestion about a private note."""
         n = self.peek(lambda v: v.by_id.get(nid))
         if n is not None:
-            return {"ok": True, "body": ui.clean_body(n)}
+            return {"ok": True, "body": ui.clean_body(n), "pics": pictures.of(self.make_brain(), n)}
         with self.lock:
             brain = self.make_brain()
             with writing(brain):
@@ -217,6 +220,7 @@ class Keeper:
     def click(self, ev) -> dict:
         """Save one click and apply it. The page file itself is rebuilt a moment later."""
         with self.lock:
+            self.shown = None
             brain = self.make_brain()
             outside, was = self.sig is not None and self.signature(brain) != self.sig, self.version
             with writing(brain):
@@ -237,6 +241,7 @@ class Keeper:
         """Something the open page does not show yet: it has to load again."""
         self.stale.set()
         self.uncommitted += 1
+        self.shown = None
         self.sig, self.version = self.signature(brain), secrets.token_hex(4)
 
     def _page(self, brain, journal) -> Page:
@@ -254,9 +259,40 @@ class Keeper:
             with writing(brain):
                 nid, _, _ = edits.capture(Vault(brain), Journal(brain), text, file_it=False, at=parse_dt(at, brain.tz))
             self._changed(brain)
+        return self._place(nid)
+
+    def _place(self, nid) -> dict:
         job = self.filing[nid] = {"done": threading.Event()}
         threading.Thread(target=self._file, args=(nid, job), daemon=True).start()
         return {"ok": True, "id": nid}
+
+    # ---- pictures (pictures.py)
+    def picture(self, ev) -> dict:
+        with self.lock:
+            brain = self.make_brain()
+            with writing(brain):
+                vault = Vault(brain)
+                did = pictures.change(vault, Journal(brain), ev)
+                n = vault.by_id.get(did.get("node"))
+                if n is not None:
+                    did["pics"] = pictures.of(brain, n)
+            self._changed(brain)
+        return self._place(did["capture"]) if did.get("capture") else {"ok": True, **did}
+
+    def on(self, name) -> list[tuple[str, bool, bool]]:
+        """The notes a picture is on: [(note, needs the PIN on the phone, needs it here)]. A page asks for forty at
+        once, so the notes are only read again when a file changed, and the files are looked at once a second."""
+        with self.lock:
+            now = time.monotonic()
+            if self.shown is None or now - self.shown[1] > 1:
+                brain = self.make_brain()
+                sig = self.signature(brain)
+                if self.shown is None or self.shown[0] != sig:
+                    with writing(brain):
+                        vault = Vault(brain)
+                    self.shown = (sig, now, {k: [(n.id, phone.holds(vault, n), phone.holds(vault, n, far=False)) for n in v] for k, v in pictures.where(vault).items()})
+                self.shown = (sig, now, self.shown[2])
+            return self.shown[2].get(name, [])
 
     def _file(self, nid, job):
         try:
@@ -408,14 +444,14 @@ class Door(BaseHTTPRequestHandler):
         pass
 
     def send(self, code, body=b"", kind="application/json", **more):
+        if isinstance(body, tuple):             # a picture: what it is, and how long the browser may keep it
+            body, kind, more = body
         if isinstance(body, dict):
             body = json.dumps(body, ensure_ascii=False).encode("utf-8")
         if self.away and len(body) > 2_000 and "gzip" in str(self.headers.get("Accept-Encoding")) and not kind.startswith("image/"):
             body, more = gzip.compress(body, 6), {**more, "Content-Encoding": "gzip"}
         self.send_response(code)
-        for k, v in more.items():
-            self.send_header(k.replace("_", "-"), v)
-        for k, v in HEADERS.items():
+        for k, v in {**HEADERS, **{k.replace("_", "-"): v for k, v in more.items()}}.items():
             self.send_header(k, v)
         self.send_header("Content-Type", kind if kind.startswith("image/") else f"{kind}; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -513,6 +549,8 @@ class Door(BaseHTTPRequestHandler):
         where = self.route()
         if where == "":
             self.guarded(lambda: self.send(200, self.server.keeper.page(), "text/html"))
+        elif where == "icon-192.png":
+            self.guarded(lambda: self.send(200, *ui.phone_part(where, "")))
         elif where:
             def work():
                 r = phone.answer(self.server.phones, self.server.keeper, phone.PC, where, None)
@@ -535,11 +573,11 @@ class Door(BaseHTTPRequestHandler):
             return self.send(413, {"ok": False, "why": "too much at once"})
         body = self.rfile.read(int(size))
         if where == "bye":
-            self.server.idle, self.server.limit = 0, BYE_TICKS if self.server.patience() == IDLE_TICKS else PHONE_TICKS
+            self.server.idle, self.server.limit = 0, BYE_TICKS if self.server.patience() == IDLE_TICKS else self.server.patience()
             return self.send(200, {"ok": True})
         if where == "stop":
             self.send(200, {"ok": True})
-            self.server.over = True             # not by its limit: the next request sets that anew
+            self.server.over = True             # not `limit`: every request sets that anew, and an open page asks all the time
             self.server.wake.set()
             return None
 
@@ -577,7 +615,10 @@ class Server(ThreadingHTTPServer):
         TCPServer.server_bind(self)
         self.server_name, self.server_port = self.server_address[:2]
 
-    def patience(self) -> int:
+    def patience(self) -> float:
+        from . import live                      # it starts helpers itself, so it cannot be imported at the top
+        if live.on(self.keeper.make_brain()):
+            return ALWAYS
         return PHONE_TICKS if self.phones.any() else IDLE_TICKS
 
     def lead_here(self):
@@ -671,7 +712,16 @@ def stop(brain) -> bool:
 
 
 def start(brain) -> str | None:
-    """The page's address, with a helper behind it; None if it could not be started."""
+    """The page's address, with a helper behind it; None if it could not be started.
+    One at a time: the icon and Windows may both want one in the same second (live.py), and two would split the port."""
+    try:
+        with turn(brain, "helper.lock", wait=45):
+            return _start(brain)
+    except TimeoutError:
+        return None
+
+
+def _start(brain) -> str | None:
     running = ask(settings(brain), "v", wait=20)
     if running and running.get("code") == code_version():
         return address(settings(brain))

@@ -7,11 +7,12 @@ category: creativity
 tags:
   - pottery
 created: '@-19 09:00'
-updated: '@-19 18:30'
+updated: '@-3 18:30'
 author: human
 links:
   - rel: supports
     to: x-shop
+pictures: [2026-12-01-17d09fca8692.webp]
 ---
 
 # Mugs with a place for the thumb

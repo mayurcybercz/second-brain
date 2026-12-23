@@ -24,7 +24,7 @@ try {
   ok("saved in today's file", page().includes("- [x] [[habits/stretch|Stretch]]"));
   await b.run(`$('.mark[aria-label*="Stretch"]').click(); $('.mark[aria-label*="Gym"]').click(); $('.mark[aria-label*="Read"]').click(); await line`);
   ok("undo, and quick clicks in a row", page().includes("- [ ] [[habits/stretch|Stretch]]") && page().includes("- [x] [[habits/gym|Gym]]") && /\[x\] 22:00 \[\[habits\/read/.test(page()), page());
-  await b.run(`$('.slab .plus').click()`);
+  await b.run(`$('button[aria-label="Add a task for today"]').click()`);
   const add = async w => { await b.run(`document.activeElement.value=${JSON.stringify(w)}; document.activeElement.form.requestSubmit(); await line`); await wait(60); };
   await add("Call the <b>bank</b>"); await add("Buy stamps"); await add("Pay rent on 25 December");
   ok("tasks saved", page().includes("- [ ] Call the <b>bank</b>") && page().includes("- [ ] Buy stamps") && !page().includes("Pay rent"));
@@ -39,10 +39,10 @@ try {
   const f = `${B}/habits/gym.md`; writeFileSync(f, readFileSync(f, "utf8").replace("title: Gym", "title: Gym and weights"));
   ok("an edit in another program too", await until(`document.body.textContent.includes('Gym and weights')`));
   ok("ticks are still there", await b.run(pressed("Read")) === "true");
-  await b.run(`$('.slab .plus').click(); document.activeElement.value='half typed'`);
+  await b.run(`$('button[aria-label="Add a task for today"]').click(); document.activeElement.value='half typed'`);
   writeFileSync(f, readFileSync(f, "utf8").replace("title: Gym and weights", "title: Gym again")); await wait(5500);
   ok("never reloads while you are typing", await b.run(`document.activeElement.value`) === "half typed");
-  await b.run(`document.activeElement.value=''; $('.slab .plus').click()`);
+  await b.run(`document.activeElement.value=''; $('button[aria-label="Add a task for today"]').click()`);
   ok("commits in quiet moments", await (async () => { for (let i = 0; i < 25; i++) { if (execFileSync("git", ["log", "--format=%s", "-12"], { cwd: B, encoding: "utf8" }).includes("on the page")) return true; await wait(1000); } return false; })());
   const tracked = execFileSync("git", ["ls-files"], { cwd: B, encoding: "utf8" });
   ok("the secret address is not in git", !tracked.includes("helper.json") && !tracked.includes("writer.lock"));

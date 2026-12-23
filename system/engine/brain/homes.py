@@ -20,7 +20,7 @@ import math
 import re
 from operator import mul
 
-from . import privacy
+from . import pictures, privacy
 from .taxonomy import UNSORTED, stem
 from .worklist import DONE_HEADING
 
@@ -77,7 +77,7 @@ def _holds(vault, n) -> bool:
 
 
 def _all(vault, *types) -> list:
-    return [n for n in vault.live() if n.type in types and _holds(vault, n)]
+    return [n for n in vault.live() if n.type in types and _holds(vault, n) and not pictures.wordless(n)]
 
 
 def _size(n) -> int:

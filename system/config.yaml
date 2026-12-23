@@ -83,6 +83,12 @@ backup:
   project: ""            # with the brain inside a bigger project: the way up to it (../..), and it goes in too
   warn_after_days: 3     # the page says so when the last copy is older than this
 
+live:                    # what runs by itself once you say: brain live on (Windows only; elsewhere see README.md)
+  morning: "06:00"       # today's page is ready from then on
+  evening: "21:30"       # the upkeep, then the backup, if you set one up
+  weekly: saturday       # the day of the weekly review, on every system
+  open: []               # programs to open when you sign in, if the phone or the backup need them: [tailscale, google drive]
+
 # Habits (habits/): read from the ticks on day pages.
 habits:
   max_building: 4            # more habits being built at once than this is flagged (H002)

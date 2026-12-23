@@ -84,6 +84,7 @@ function withTick(body, text, done, day) {               // null when that task 
   return L.join("\n");
 }
 function lay(ev) {                                        // one click, laid over the data; returns how to take it back
+  if (ev.do === "week") return Week.lay(ev);
   if (ev.do === "habit") {
     const m = marks.get(ev.node), was = m && m.get(ev.date);
     if (!m) return () => {};
@@ -145,7 +146,7 @@ function click(ev) {
     busy--;
     if (!r.ok) { undo(); refresh(); say("Not saved. " + r.why); return false; }
     if (r.waiting && ev.node) refresh();                    // the list says that something waits
-    if (r.v && r.was === version) version = r.v;            // this page already shows it
+    if (r.v && r.was === version && ev.do !== "week") version = r.v;            // this page already shows it
     const later = ev.do === "add" && !ev.node && /, due (\d{4}-\d{2}-\d{2})$/.exec(r.did && r.did.say || "");
     if (later) {                                          // "pay rent on 25 December" belongs on a list, not on today
       undo(); const list = node.get(r.did.node);
@@ -180,7 +181,9 @@ async function again(extra = {}) {
 function refresh() {
   const key = document.activeElement && document.activeElement.dataset.key, typing = key && document.activeElement.value, y = scrollY;
   const tops = [...main.querySelectorAll("[data-scroll]")].map(e => [e.dataset.scroll, e.scrollTop]);
+  const aside = $("[data-across]", main)?.scrollLeft;
   main.replaceChildren(VIEWS[view]());
+  if (aside) $("[data-across]", main).scrollLeft = aside;
   for (const [k, top] of tops) { const e = $(`[data-scroll="${CSS.escape(k)}"]`, main); if (e) e.scrollTop = top; }
   scrollTo(0, y); stage();
   // never over an open editor: news can arrive while you type, and what you typed is only there
@@ -342,35 +345,6 @@ function fold(box, rows, limit = 8) {
   } }, `Show ${extra.length} more`));
 }
 
-/* ---------------------------------------------------------------- Brain */
-function brainView() {
-  const kept = items.filter(n => n.board === "brain"), daily = items.filter(n => n.board === "daily");
-  const places = D.areas.map(a => place(a.title, a.scene, kept.filter(n => n.area === a.id), daily.filter(n => n.area === a.id)));
-  const loose = kept.filter(n => !area.has(n.area));
-  if (loose.length || !D.areas.length) places.push(place("Not placed yet", "box", loose, daily.filter(n => !area.has(n.area))));
-  const first = !greeted.has("brain"); greeted.add("brain");
-  return h("div", { class: "brain" }, h("h1", { class: "hide" }, "Brain"), h("div", { class: "places" + (first ? " come" : "") }, places));
-}
-const greeted = new Set(), unfolded = new Set();            // life areas whose Daily life notes are listed
-function place(title, sc, list, elsewhere) {
-  const box = h("section", { class: "place", style: accent(sc) }, scene(sc), h("h2", null, title)), rows = [];
-  for (const [name, group] of byKind(list)) {
-    const lis = group.map(n => h("li", null, row(n)));
-    rows.push(...lis);
-    box.append(h("div", { "data-group": true }, h("h3", null, name), h("ul", null, lis)));
-  }
-  if (!list.length) box.append(h("p", { class: "empty" }, `Nothing kept here yet. ${PHONE ? "Press + and add something" : "Type something into the box on top"}, and it finds its way here.`));
-  fold(box, rows);
-  if (elsewhere.length) {                                   // they belong here too, but are shown on Daily life: only their names, when asked for
-    const open = unfolded.has(title), names = h("ul", { hidden: !open }, byKind(elsewhere).flatMap(([, g]) => g).map(n => h("li", null, row(n))));
-    box.append(h("button", { class: "more unfold", type: "button", "data-key": "else:" + title, "aria-expanded": String(open), onclick: e => {
-      const on = !unfolded.delete(title); if (on) unfolded.add(title);
-      names.hidden = !on; e.currentTarget.setAttribute("aria-expanded", String(on));
-    } }, plural(elsewhere.length, "more note") + " on Daily life"), names);
-  }
-  return box;
-}
-
 /* ---------------------------------------------------------------- Daily life: the island, and your day beside it */
 const shelf = key => items.filter(n => n.board === "daily" && n.shelf === key && n.type !== "habit");
 function dailyView() {
@@ -386,13 +360,13 @@ function dailyView() {
     h("span", null, x.id && (x.hid || !(PHONE && x.id === day.page)) ? h("a", { href: "#note/" + x.id }, plain(x.text)) : plain(x.text), x.hid && icon("lock", "Private"), x.late && !x.done && h("span", { class: "late" }, plural(x.late, "day") + " late"))));
   for (const s of day.schedule) list.append(h("div", { class: "line" }, h("time", null, s.at || "All day"), h("a", { href: "#note/" + s.id }, s.title)));
   if (!tasks.length && !day.schedule.length && !opened.has("add:today")) list.append(h("p", { class: "empty" }, "No tasks or plans for today. Press + to add one."));
-  const habits = h("section", { class: "slab" }, h("div", { class: "slabhead" }, h("h2", null, "Habits"), plus("add:habit", "Add a habit")), habitAdder(), habitsNow.map(x => x.star ? tracker(x) : habit(x)));
+  const habits = h("section", { class: "slab" }, h("div", { class: "slabhead" }, h("h2", null, "Habits"), day.habits.length > 0 && h("a", { class: "btn grow", href: "#habits", title: "Each habit in detail: streaks, months and weekdays" }, icon("tree"), "In detail"), plus("add:habit", "Add a habit")), habitAdder(), habitsNow.map(x => x.star ? tracker(x) : habit(x)));
   if (!day.habits.length && !opened.has("add:habit")) habits.append(h("p", { class: "empty" }, "No habits yet. Press + to add one."));
   const open = D.shelves.find(([key]) => key === spot);
   return h("div", { class: "daily" + (open ? " in" : "") },
     h("div", { class: "side", "data-scroll": "side", inert: !!open },
       stale && h("p", { class: "note" }, PHONE ? `These are the tasks of ${longDay(asDate(D.today))}. New ones come when your computer is back.` : `This page was made on ${longDay(asDate(D.today))}. Open your brain again to bring it up to date.`),
-      D.backup.late && backupLine("note"), h("div", { class: "hello" }, h("h1", null, longDay(today)), h("p", null, say.join(", ") + ".")), PHONE && Phone.slab(), list, habits, !D.backup.late && backupLine("keep")),
+      D.backup.late && backupLine("note"), h("div", { class: "hello" }, h("h1", null, longDay(today)), h("p", null, say.join(", ") + ".")), PHONE && Phone.slab(), Week.invite(), list, habits, !D.backup.late && backupLine("keep")),
     open && grown(open[1], "#daily", shelfList(shelf(open[0]))));
 }
 /* a new habit: what, how often and, if you like, when. It is filed like anything else you add, and lands in its life area */
@@ -435,7 +409,7 @@ const doneButton = x => { const on = x.state === "done"; return h("button", { cl
 const nameOf = x => h("a", { href: "#note/" + x.id }, x.title, x.at && h("span", { class: "meta" }, " at " + x.at));
 function habit(x) {
   return h("div", { class: "habit" }, star(x), h("div", null, nameOf(x), h("small", null, x.sum + (x.state === "done" ? ", done today" : ""))),
-    h("div", { class: "dots", role: "img", "aria-label": "Last 7 days: " + x.dots.slice(-7).map(s => WORD[s]).join(", ") }, x.dots.slice(-7).map((s, i) => h("i", { class: "dot " + s + (i === 6 && pressed === x.id ? " fresh" : ""), title: WORD[s] }))),
+    h("a", { href: "#habits/" + x.id, class: "dots", title: "See this habit in detail", "aria-label": "Last 7 days: " + x.dots.slice(-7).map(s => WORD[s]).join(", ") }, x.dots.slice(-7).map((s, i) => h("i", { class: "dot " + s + (i === 6 && pressed === x.id ? " fresh" : ""), title: WORD[s] }))),
     doneButton(x), x.tip && h("small", { class: "tip" }, x.tip));
 }
 /* a row that just ended is not shown as a zero: the best one stays, with a way back in */
@@ -449,15 +423,22 @@ function tracker(x) {
   for (const d of "MTWTFSS") month.append(h("small", null, d));
   x.month.forEach((s, i) => month.append(h("i", { class: "cell " + s + (i === x.at28 && pressed === x.id ? " fresh" : ""), title: WORD[s] })));
   return h("section", { class: "tracker" }, h("header", null, star(x), nameOf(x), doneButton(x)),
-    h("div", { class: "body" }, h("div", { class: "run" }, h("b", { class: "num" }, n), h("span", null, what), h("small", null, more), h("small", null, x.sum)), month),
+    h("a", { class: "body", href: "#habits/" + x.id, title: "See this habit in detail" }, h("div", { class: "run" }, h("b", { class: "num" }, n), h("span", null, what), h("small", null, more), h("small", null, x.sum)), month),
     x.tip && h("small", { class: "tip" }, x.tip));
+}
+const when = at => ago(at) + (/^(today|yesterday)$/.test(ago(at)) ? " at " + at.slice(11, 16) : "");
+/* what runs by itself (live.py), and whether it did */
+function liveLine() {
+  const l = D.live;
+  return l && l.on ? h("p", { class: l.problem ? "note" : "keep" }, `Your brain looks after itself every evening${l.at ? " at " + l.at : ""}.`, l.last && ` Last time: ${when(l.last)}.`,
+    l.problem && " Part of it didn't finish, so it tries again every half hour.") : null;
 }
 /* when the last locked copy was made; on top of the page when it is too long ago */
 let copying = false;
 function backupLine(cls) {
-  const b = D.backup, at = b.at && asDate(b.at), day = at && ago(b.at);
+  const b = D.backup;
   if (b.off) return h("p", { class: cls }, `Your brain exists only on ${PC}. For locked copies somewhere safe, see “Backups” in its README.`);
-  const say = !b.at ? `Your brain has no backup yet: it exists only on ${PC}.` : `Last backup: ${day}${/^(today|yesterday)$/.test(day) ? " at " + b.at.slice(11, 16) : ""}.`;
+  const say = !b.at ? `Your brain has no backup yet: it exists only on ${PC}.` : `Last backup: ${when(b.at)}.`;
   return h("p", { class: cls }, say, b.problem && " " + b.problem, " ",
     PHONE && Phone.copy ? null : b.ready ? LIVE && h("button", { class: "btn", type: "button", "data-key": "backup", disabled: copying, onclick: backUp }, copying ? "Backing up" : "Back up now")
       : PHONE ? "Choose a password for it on your computer first." : ["Choose a password for it first: run ", h("code", null, `${D.cmd} backup --set-password`)]);
@@ -504,9 +485,9 @@ function waitingView() {
     h("button", { class: "btn", type: "button", "data-key": "now" + p.id, onclick: e => settle(e.currentTarget, p.id, "now") }, "Decide now"))));
   if (!props.length && !calls.length && !off && !two.length)
     return h("div", { class: "allclear" }, scene("lake"), h("h1", null, "Everything is in sync"),
-      h("p", null, "Suggested changes to your notes show up here first. Nothing changes until you approve it."), backupLine(D.backup.late ? "note" : "keep"), PHONE ? Phone.about() : phones());
+      h("p", null, "Suggested changes to your notes show up here first. Nothing changes until you approve it."), backupLine(D.backup.late ? "note" : "keep"), liveLine(), PHONE ? Phone.about() : phones());
   const view = h("div", { class: "waiting" }, h("h1", null, "Sync"),
-    h("p", null, "Suggested changes. Your notes stay as they are until you approve one, and your original words are always kept."), backupLine(D.backup.late ? "note" : "keep"));
+    h("p", null, "Suggested changes. Your notes stay as they are until you approve one, and your original words are always kept."), backupLine(D.backup.late ? "note" : "keep"), liveLine());
   view.append(...two);
   for (const p of props) {
     const box = h("section", { class: "prop" }, h("h2", null, p.why || "Suggested change"), decide(p));
@@ -544,7 +525,7 @@ function phones() {
       h("p", { class: "empty" }, `Works once, for ${invite.minutes} minutes. Or type this address into Chrome and then the code: `, h("b", null, invite.address)), act("Close", () => { invite = null; refresh(); }))));
   } else {
     if (!known.devices.length) box.append(h("p", { class: "say" }, "See your brain on your phone and add to it from anywhere, over your own private link. Your notes, today's tasks and your habits also work there while this computer is off. Private notes and day pages are locked in that copy, and your PIN opens them."));
-    for (const d of known.devices) box.append(h("p", { class: "say" }, d.name, h("small", null, ` Last here ${ago(d.seen)}${/^(today|yesterday)$/.test(ago(d.seen)) ? " at " + d.seen.slice(11, 16) : ""}.`),
+    for (const d of known.devices) box.append(h("p", { class: "say" }, d.name, h("small", null, ` Last here ${when(d.seen)}.`),
       h("button", { class: "btn", type: "button", onclick: async () => { if (confirm(`Disconnect ${d.name}? It can no longer open your brain.`) && await askPhones({ do: "drop", id: d.id })) refresh(); } }, "Disconnect")));
     box.append(h("div", { class: "decide" }, act(known.devices.length ? "Connect another phone" : "Connect a phone", async e => {
       const b = e.currentTarget; b.disabled = true; b.textContent = "Asking Tailscale…";
@@ -698,7 +679,7 @@ function openNote(id, instant, again) {
   const meta = n.type === "area" ? "Life area" : `${cap}${a ? " in " + a.title : ""}, ${String(n.status).replace(/_/g, " ")}. Updated ${ago(n.updated)}.${PHONE && Phone.waitsFor(id) ? " Your change waits for your computer." : ""}`;
   const real = () => {
     const p = prose(n.body || "", n);
-    if (!p.childNodes.length) p.append(h("p", { class: "empty" }, "This note has no text yet."));
+    if (!p.childNodes.length && !Pics.of(n).length) p.append(h("p", { class: "empty" }, "This note has no text yet."));
     return p;
   };
   const list = (title, pairs) => pairs && pairs.length && [h("h2", null, title), h("ul", null, pairs.filter(([i]) => node.has(i)).map(([i, r]) =>
@@ -712,7 +693,7 @@ function openNote(id, instant, again) {
       if (n.cov && !await Pin.reveal(n)) return null;
       if (!reader.classList.contains("open") || reader.dataset.id !== id) { Pin.close(id); return null; }
       shownOnce = id;
-      if (box.isConnected && node.get(id) === n) return real();
+      if (box.isConnected && node.get(id) === n) { Pics.top(n, sc); return real(); }
       openNote(id, true, true); return null;              // new data came in while you typed the PIN, and this note was drawn again
     }) : real(),
     n.hid > 0 && h("button", { class: "btn", type: "button", onclick: async () => { if (await Pin.reveal(n)) { shownOnce = id; openNote(id, true, true); } } }, icon("lock"), `Show ${plural(n.hid, "private line")}`),
@@ -721,7 +702,7 @@ function openNote(id, instant, again) {
     inside && inside.length && h("section", { class: "links" }, byKind(inside).flatMap(([k, g]) => [h("h2", null, k), h("ul", null, g.map(x => h("li", null, row(x, false))))])),
     links.length && !inside && h("section", { class: "links" }, links),
     n.src && h("p", { class: "from" }, "Source: " + n.src));
-  reader.replaceChildren(h("div", { class: "banner" }, scene(sc)), h("button", { class: "btn x", type: "button", "aria-label": "Close", onclick: closeNote }, icon("close")), sheet);
+  reader.replaceChildren(h("button", { class: "btn x", type: "button", "aria-label": "Close", onclick: closeNote }, icon("close")), Pics.top(n, sc, true), sheet);
   reader.style.setProperty("--a", `var(--a-${a ? a.scene : "field"})`);
   if (!reader.classList.contains("open")) back = document.activeElement;
   reader.classList.toggle("instant", !!instant);
@@ -867,7 +848,7 @@ async function editNote(id) {
     h("div", { class: "editbar" }, h("button", { class: "btn main", type: "button", onclick: () => me.save() }, "Save"), h("button", { class: "btn", type: "button", onclick: () => { if (mayLeave()) openNote(id, true); } }, "Cancel"), tools),
     warn, title, !rich && h("p", { class: "empty" }, "This note uses some special formatting, so it opens as plain text."), area,
     h("div", { class: "fields" }, f.type !== "area" && f.type !== "day" && [pick("Life area", where), pick("Shown on", board)], status && pick("State", status), often && pick("How often", often),
-      h("label", { class: "wide" }, h("span", null, "Tags"), tags), h("label", { class: "check wide" }, secret, h("span", null, "Private: blur it until I click"))));
+      h("label", { class: "wide" }, h("span", null, "Tags"), tags), h("label", { class: "check wide" }, secret, h("span", null, "Private: cover its words until I click. Its pictures still show"))));
   if (!reader.classList.contains("open") || reader.dataset.id !== id) return;                  // closed meanwhile
   $(".sheet", reader).replaceWith(sheet); editing = me; reader.scrollTop = 0;
   area.focus({ preventScroll: true });
@@ -876,9 +857,9 @@ async function editNote(id) {
 /* ---------------------------------------------------------------- adding anything, or changing what is there */
 const WISH = /^\s*(?:please\s+|can you\s+|could you\s+)*(?:(remove|delete|erase|get rid of|cross off|correct|replace|rename)|take|drop|scrap|clear|fix|repair|change|update|edit)\s+\S/i;
 const composer = (() => {
-  const box = $(".composer"), text = $("textarea", box), go = $(".main", box), asNew = $(".quiet", box), warn = $(".warn", box), hint = $(".empty", box), found = $(".found", box), field = $(".addfield");
+  const box = $(".composer"), text = $("textarea", box), go = $(".main", box), asNew = $(".quiet", box), warn = $(".warn", box), hint = $(".empty", box), found = $(".found", box), field = $(".addfield"), tray = $(".tray", box);
   const HINT = hint.textContent;
-  let rows = null;                                        // the places found; null while adding
+  let rows = null, pics = [];                             // the places found; null while adding. Pictures to go along
   try { text.value = sessionStorage.getItem("draft") || ""; } catch { /* starts empty */ }
   const keep = () => { try { sessionStorage.setItem("draft", text.value); } catch { /* kept while the page is open */ } };
   let watcher = null;                                     // Android's back gesture closes the box, not the app
@@ -886,15 +867,29 @@ const composer = (() => {
     if (!on && Pin.has("change")) Pin.close("change");
     if (PHONE && window.CloseWatcher && on !== !box.hidden) { if (on) { watcher = new CloseWatcher(); watcher.onclose = () => { watcher = null; show(false); }; } else if (watcher) { const w = watcher; watcher = null; w.onclose = null; w.destroy(); } }
     box.hidden = !on; field.setAttribute("aria-expanded", String(on)); if (on) { openResults(false); text.focus(); } };
-  const wish = () => text.value.trim().length <= 300 && !text.value.trim().includes("\n") ? WISH.exec(text.value) : null;
+  const wish = () => !pics.length && text.value.trim().length <= 300 && !text.value.trim().includes("\n") ? WISH.exec(text.value) : null;
   function plainly() {                                    // back to just adding
     rows = null; found.hidden = true; found.replaceChildren(); asNew.hidden = true; go.disabled = false; warn.textContent = "";
     const clear = LIVE && wish() && wish()[1];
     go.textContent = clear ? "Find it" : "Add";
-    hint.textContent = clear ? "Shows every place it is in. Nothing changes until you choose." : HINT;
+    hint.textContent = clear ? "Shows every place it is in. Nothing changes until you choose." : pics.length ? (pics.length > 1 ? "Add some words if you like. Without, they become a card of their own" : "Add some words if you like. Without, it becomes a card of its own") + (view === "brain" && area.has(spot) ? ` in ${area.get(spot).title}.` : ".") : HINT;
   }
   const done = told => { text.value = ""; keep(); plainly(); show(false); midway() ? tell(told) : again({ told }); };
+  function laid() {                                       // what goes along, each with a way to leave it out
+    tray.hidden = !pics.length;
+    tray.replaceChildren(...pics.map((p, i) => h("figure", null, h("img", { src: p.url, alt: `Picture ${i + 1}`, draggable: "false" }), h("button", { type: "button", "aria-label": `Leave picture ${i + 1} out`, onclick: () => { URL.revokeObjectURL(p.url); pics.splice(i, 1); laid(); text.focus(); } }, icon("close")))));
+    plainly();
+  }
+  async function addPics() {
+    const words = text.value.trim(), go_ = pics;
+    go.disabled = true; warn.textContent = "";
+    const ok = await Pics.put(go_, words ? { text: words } : { area: view === "brain" && area.has(spot) ? spot : undefined });
+    go.disabled = false;
+    if (!ok) return;
+    go_.forEach(p => URL.revokeObjectURL(p.url)); pics = pics === go_ ? [] : pics; text.value = ""; keep(); laid(); show(false);
+  }
   async function submit() {
+    if (pics.length) return addPics();
     if (!text.value.trim()) { warn.textContent = "Type something first."; text.focus(); return; }
     if (copyOnly()) return;
     if (rows) return apply();
@@ -995,7 +990,8 @@ const composer = (() => {
   });
   document.addEventListener("pointerdown", e => { if (!e.target.closest(".adding")) show(false); });
   plainly();
-  return { open: () => show(true), draft: () => !box.hidden && text.value.trim(), cover: () => { if (rows && rows.some(x => x.private)) { go.hidden = false; plainly(); } }, wish: s => { text.value = s; keep(); go.hidden = false; plainly(); show(true); submit(); } };
+  return { open: () => show(true), shown: () => !box.hidden, draft: () => !box.hidden && (text.value.trim() || pics.length),
+    attach: more => { pics = [...pics, ...more.map(p => ({ ...p, url: URL.createObjectURL(p.blob) }))].slice(0, 12); show(true); laid(); }, cover: () => { if (rows && rows.some(x => x.private)) { go.hidden = false; plainly(); } }, wish: s => { text.value = s; keep(); go.hidden = false; plainly(); show(true); submit(); } };
 })();
 function tell(list) {
   if (list.length > 4) list = [{ say: `${list.length} things added` }, ...list.slice(0, 2)];
@@ -1003,7 +999,8 @@ function tell(list) {
   say(list.map(x => h("span", { class: "told" }, x.say, x.node && node.has(x.node) && !node.get(x.node).arch && h("a", { href: "#note/" + x.node, onclick: shut }, "Open it"),
     x.node && x.private != null && h("button", { type: "button", onclick: e => { shut(e); unlock(x.node, x.private && bare(x.private)); } }, "Not private"),
     x.own && h("button", { type: "button", onclick: async e => { shut(e); if (await click({ do: "own", node: x.node, ...x.own })) again({ told: [{ say: "It is a note of its own now." }] }); } }, "Make it its own note"),
-    x.undo && h("button", { type: "button", onclick: async e => { shut(e); const r = await send("change", { undo: x.undo }); const told = [{ say: r.ok ? r.did + "." : "Not undone: " + r.why + "." }]; r.ok && !midway() ? again({ told }) : tell(told); } }, "Undo"))), list.some(x => x.undo || x.own) ? 14000 : 0);
+    x.back && h("button", { type: "button", onclick: e => { shut(e); x.back(); } }, "Undo"),
+    x.undo && h("button", { type: "button", onclick: async e => { shut(e); const r = await send("change", { undo: x.undo }); const told = [{ say: r.ok ? r.did + "." : "Not undone: " + r.why + "." }]; r.ok && !midway() ? again({ told }) : tell(told); } }, "Undo"))), list.some(x => x.undo || x.own || x.back) ? 14000 : 0);
 }
 
 /* ---------------------------------------------------------------- search */
@@ -1036,7 +1033,7 @@ function search() {
   hits.slice(0, 14).forEach(({ n }) => {
     const a = area.get(n.area), where = [n.kind, a && a.title, n.arch && "archived"].filter(Boolean).join(", ");
     const el = option(() => { typed = true; leaveSearch(); location.hash = "note/" + n.id; },
-      scene(n.type === "day" ? "today" : n.type === "area" ? (area.get(n.id) || {}).scene || "field" : sceneOf(n)),
+      n.held ? scene(sceneOf(n)) : Pics.face(n, n.type === "day" ? "today" : n.type === "area" ? (area.get(n.id) || {}).scene || "field" : sceneOf(n), true),
       h("b", null, mark(n.title, words), n.sens && icon("lock", "Private")), h("span", null, snippet(n, words) || where));
     el.href = "#note/" + n.id; el.addEventListener("click", leaveSearch);
     results.append(el);
@@ -1139,11 +1136,11 @@ document.addEventListener("focusout", hidePeek);
 addEventListener("scroll", hidePeek, { passive: true });
 
 /* ---------------------------------------------------------------- getting around */
-const VIEWS = { daily: dailyView, brain: brainView, map: mapView, sync: waitingView };
-const NAMES = { daily: "Daily life", brain: "Brain", map: "Mind map", sync: "Sync" };
+const VIEWS = { daily: dailyView, habits: habitsView, week: Week.view, brain: brainView, map: mapView, sync: waitingView };
+const NAMES = { daily: "Daily life", habits: "Habits", week: "Your week", brain: "Brain", map: "Mind map", sync: "Sync" }, UNDER = { habits: "daily", week: "daily" };      // UNDER: which tab it belongs to
 let view = null, spot = null;                             // the tab, and the shelf or life area that is open on it
 const scrolls = {}, here = () => view + (spot ? "/" + spot : "");
-const spots = { daily: key => D.shelves.some(([k]) => k === key), map: id => area.has(id) || id === "loose" };
+const spots = { daily: key => D.shelves.some(([k]) => k === key), habits: id => D.day.habits.some(x => x.id === id), brain: id => area.has(id) || id === "loose", map: id => area.has(id) || id === "loose" };
 function show(name, at) {
   at = at && spots[name] && spots[name](at) ? at : null;
   if (view === name && spot === at) return;
@@ -1151,11 +1148,17 @@ function show(name, at) {
   if (moved && view) scrolls[view] = scrollY;
   view = name; spot = at; coming = !!at; hidePeek();
   document.documentElement.dataset.view = name;
+  const aside = !moved && $("[data-across]", main)?.scrollLeft;
   main.replaceChildren(VIEWS[name]()); coming = false;
+  if (name === "brain" && !moved) {
+    const chip = $(`[data-key="c:${at || ""}"]`, main); $("[data-across]", main).scrollLeft = aside; chip.scrollIntoView({ block: "nearest", inline: "nearest" }); chip.focus({ preventScroll: true });
+    scrollTo(0, Math.min(scrollY, $(".chips", main).offsetTop - $(".top").offsetHeight));
+  }
   if (old && !Look.calm) { old.classList.remove("come"); old.classList.add("go"); old.inert = true; main.append(old); setTimeout(() => old.remove(), 220); }
-  for (const t of document.querySelectorAll("[data-tab]")) t.dataset.tab === name ? (t.setAttribute("aria-current", "page"), t.scrollIntoView({ block: "nearest", inline: "nearest" })) : t.removeAttribute("aria-current");
+  for (const t of document.querySelectorAll("[data-tab]")) t.dataset.tab === (UNDER[name] || name) ? (t.setAttribute("aria-current", "page"), t.scrollIntoView({ block: "nearest", inline: "nearest" })) : t.removeAttribute("aria-current");
   if (moved) scrollTo(0, scrolls[name] || 0);
   scrolled(); stage();
+  if (name === "habits") { if (!moved) { const t = $(`[data-key="g:${at}"]`, main); if (t) t.focus({ preventScroll: true }); } if (at && innerWidth <= 1000) $("#habit").scrollIntoView({ block: "start", behavior: Look.calm ? "auto" : "smooth" }); }
   const to = at ? $(".grown .round", main) : was && !moved && $(`#stage a[href="#${name}/${CSS.escape(was)}"]`);
   if (to) to.focus({ preventScroll: true });
 }
@@ -1214,13 +1217,14 @@ addEventListener("keydown", e => {
   if (e.ctrlKey || e.metaKey || e.altKey || $("dialog[open]")) return;
   if (e.key === "Escape" && editing) { e.preventDefault(); if (mayLeave()) openNote(editing.id, true); }
   else if (e.key === "Escape" && reader.classList.contains("open")) { typed = true; closeNote(); }
-  else if (e.key === "Escape" && spot && !e.target.closest(".adder")) location.hash = view;
+  else if (e.key === "Escape" && (spot || UNDER[view]) && !e.target.closest(".adder")) location.hash = UNDER[view] || view;
   else if (!/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !document.activeElement.isContentEditable) {
     if (e.key === "/") { e.preventDefault(); q.focus(); q.select(); }
     if (e.key === "a") { e.preventDefault(); composer.open(); }
   }
 });
 $(".skip").addEventListener("click", e => { e.preventDefault(); main.focus(); });
+if (LIVE) Pics.listen();
 if (PHONE) Phone.start();
 else { const first = $("#data"); take(JSON.parse(first.textContent)); first.textContent = ""; Pin.start(); route(); }      // no second copy stays behind in the page
 trail.push(location.hash);

@@ -105,6 +105,10 @@ Private notes, day pages, and anything that looks like money, health or a passwo
 somebody else's computer. A model on your own machine can read them, if you install one. What could not be checked
 is not sent. When you say a note is private, or is not, you are right.
 
+Pictures never go to an AI at all. But the pictures of a private note do show on the page, without the PIN: only its words
+are covered. A photo of a document can be read by whoever looks at your screen, so keep it off the page, or change that
+in one line (`holds` in `system/engine/brain/phone.py`).
+
 Said just as plainly: the PIN covers the page, not the files. Whoever can open your folder can read it.
 Use your computer's own disk encryption for that.
 
