@@ -54,7 +54,8 @@ WARN_AFTER = 3                      # days without a copy before the page says s
 SKIP_DIRS = {".git", "__pycache__", "node_modules"}
 SKIP_FILES = {"derived/brain.html", "system/state/helper.json", "system/state/helper.log", "system/state/writer.lock",
               "system/state/backup.key", "system/state/backup.json", "system/state/phone.json", "system/state/ask.json", "system/state/ai.json",
-              "system/state/live.json", "system/state/live.lock", "system/state/helper.lock"}
+              "system/state/live.json", "system/state/live.lock", "system/state/helper.lock", "panel/client.json", "panel/Second brain.exe"}
+SKIP_UNDER = ("panel/state/", "panel/out/")      # the panel by the clock: a paused brain keeps a locked file there that cannot be read
 # these change on every run without the owner's words changing
 NOISE = ("derived/", "system/state/", "system/log/", "system/health/")
 
@@ -311,7 +312,7 @@ def contents(brain) -> dict[str, Path]:
         for f in sorted(files):
             p = Path(base) / f
             rel = p.relative_to(project).as_posix()
-            if f.endswith(".pyc") or (rel.startswith(inner) and rel[len(inner):] in SKIP_FILES):
+            if f.endswith(".pyc") or (rel.startswith(inner) and (rel[len(inner):] in SKIP_FILES or rel[len(inner):].startswith(SKIP_UNDER))):
                 continue
             out[rel] = p
     return out

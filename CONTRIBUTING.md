@@ -25,6 +25,7 @@ python -m pip install -r requirements.txt
 python -m unittest discover -s system/engine/tests      # the engine: one to four minutes
 node system/engine/tests/browser/run.mjs                # the page and the phone, in a real Chrome
 node system/engine/tests/browser/run.mjs phone pin      # only some of them
+python panel/tests/run.py                               # the panel by the clock, on Windows; skipped elsewhere
 ```
 
 The second needs Node 22 or newer and Chrome (or `CHROME=/path/to/chrome`). Both work in temporary folders.
@@ -52,6 +53,7 @@ Add the line, with what it should have been, to `system/engine/tests/samples.yam
 ## What fits
 
 - **Small.** Python 3.10+ with PyYAML (and tzdata on Windows), nothing else. No build step, no server, no database.
+  Only the panel by the clock is built, by whoever wants it, with what Windows brings.
 - **Rules first.** What the engine may do to somebody's notes is in [CONSTITUTION.md](CONSTITUTION.md). It never deletes, and it never
   changes meaning.
 - **No new way out.** Only `ai.claude` sends text to a hosted service, after `privacy.py`. Only `phone.trim` decides what a phone gets,

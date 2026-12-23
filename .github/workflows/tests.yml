@@ -21,6 +21,15 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m pip install -r requirements.txt
       - run: python -m unittest discover -s system/engine/tests
+      - run: python panel/tests/run.py      # the panel by the clock; skipped unless this is Windows
+      - if: runner.os == 'Windows'          # it can be built with what Windows brings, looks at this brain, and draws what it found
+        shell: bash
+        run: |
+          powershell -ExecutionPolicy Bypass -File panel/build.ps1
+          python panel/bridge.py status | tee seen.json
+          grep -q '"rows"' seen.json
+          "panel/Second brain.exe" --shot seen.json seen.png light
+          test -s seen.png
   page:
     strategy:
       fail-fast: false

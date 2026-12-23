@@ -2,7 +2,7 @@
 
 Version 1.1 (0.8 was the first public one. 0.9: what is there already comes first, section 4. 0.10: private notes on the
 phone without the computer, locked, section 9. 1.0: it can look after itself, section 2. 1.1: pictures on notes, habits in detail
-and the weekly review on the page, section 6). Everything here works with plain files and a
+and the weekly review on the page, section 6; and an extra for Windows, a panel by the clock, section 2). Everything here works with plain files and a
 terminal, with any AI or none: the built-in rules are always there underneath. The
 visual page is one more view of those files, never a second place they live. Why it is
 built this way: [PHILOSOPHY.md](PHILOSOPHY.md). "The owner" is you, the person whose
@@ -160,6 +160,15 @@ does the same work (README). Windows' Task Scheduler gets two small tasks, for y
   elsewhere starts out quiet. The tasks carry a mark made from the folder's path: every brain has its own.
 - `./brain live off` takes both tasks away; `./brain live now` does the evening's work at once, started by
   Windows; `./brain live` says when each part last ran. Times and programs: `live:` in `system/config.yaml`.
+
+**A panel by the clock** (`panel/`, Windows only, built by whoever wants it). It shows whether the brain is active, the phone, the
+last backup and the Tailscale sign-in, and has a button for each. It is an extra: it goes through the engine's own functions, the
+engine never calls it, and everything works the same without it.
+
+- **A pause cannot get stuck.** It is a small program that holds `live.lock`, so the half-hourly look finds somebody at work. When the
+  program ends, for whatever reason, the next look starts the brain again.
+- **The brain does not read it.** The folder has no charter, so no file in there becomes a note. What the panel makes for itself is neither in
+  git nor in a backup.
 
 ## 3. How it repairs itself
 
@@ -744,6 +753,7 @@ an icon and the address. A new version of the page reaches the phone by itself.
 | `cli.py` | Command line: `./brain <command>`. Run `./brain --help` for the list. |
 | `example.py` | The example brain: an invented person's notes, to look around in before adding your own. |
 | `demo.py` | Builds a demo brain full of deliberate defects, to watch self-repair work. |
+| `panel/` (beside `system/`) | The panel by the clock, for Windows: `bridge.py` asks the engine, `app/` draws. |
 | `__init__.py` | The maintenance engine for a self-maintaining second brain. |
 
 **The page** (`system/engine/brain/page/`), joined into one file by `ui.py`

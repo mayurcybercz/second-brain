@@ -11,7 +11,8 @@ browser, with a sample brain to click around in. Nothing to install.
 
 - **Your notes are plain text files** in a folder you own. No account, no server, no database.
 - **It keeps itself in order.** A small engine files, links, repairs and archives. It never deletes, and it never
-  rewrites your words. On Windows it can do its evening upkeep by itself.
+  rewrites your words. On Windows it can do its evening upkeep by itself,
+  with a small panel by the clock if you want one.
 - **AI is optional** and off at first. It may suggest; you decide. No AI on somebody else's computer gets a private note, or any picture.
 
 | | |
@@ -162,6 +163,23 @@ because you were playing a game, is made up for. The page's helper then also sta
 
 And one more, if you set up backups: `0 22 * * * cd ~/my-brain && ./brain backup >> system/log/cron.log 2>&1`
 
+### A panel by the clock
+
+An extra for Windows, if you like to see how your brain is doing without opening it. A click on its icon shows whether it is active,
+whether your phone is connected and when the last backup was made, with a button for each: pause it for an hour or until morning, disconnect the
+phone, back up now. The icon gets a yellow dot when something needs a look, and is grey when the brain is paused or off.
+
+<img src="docs/panel.png" width="640" alt="The panel, light and dark: Open second brain on top, then the brain, the phone, the backup and the Tailscale sign-in, each with its button. On the right, the choices for a pause">
+
+You build it yourself, in a few seconds, with what Windows already has. Nothing is downloaded or installed:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File panel\build.ps1
+& ".\panel\Second brain.exe"
+```
+
+It is new and has only run on one computer so far. What each button does, and what has not been tried yet: [panel/README.md](panel/README.md).
+
 ## AI
 
 Off at first, and everything above works without it. There are two, and they do different jobs:
@@ -295,9 +313,10 @@ pictures/             the pictures on your notes; not in git
 archive/              finished things; links to them still work
 derived/              made by the engine: the page, now, today, habits, review, health
 system/               settings, rules, history, and the engine itself
+panel/                an extra for Windows: a small panel by the clock
 ```
 
-Each folder has a `_charter.md` that says what belongs there and what an AI may do in it. The engine reads those files, so a
+Each folder of notes has a `_charter.md` that says what belongs there and what an AI may do in it. The engine reads those files, so a
 new kind of note needs a folder and a charter, and no code.
 
 ## Licence

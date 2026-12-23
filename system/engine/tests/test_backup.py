@@ -49,6 +49,10 @@ class Backup(Base):
         (self.root / "system/state/helper.json").write_text('{"key": "secret-address"}', encoding="utf-8")
         (self.root / "notes" / "new.md").write_text("not in git yet\n", encoding="utf-8")
         (self.root / ".gitignore").write_text("pictures/\n", encoding="utf-8")       # as in a real brain: the copy is all there is of them
+        for made in ("panel/client.json", "panel/Second brain.exe", "panel/out/icon.png", "panel/state/pause.lock"):      # on each computer anew
+            (self.root / made).parent.mkdir(parents=True, exist_ok=True)
+            (self.root / made).write_text("made here", encoding="utf-8")
+        (self.root / "panel/README.md").write_text("the panel\n", encoding="utf-8")
         (self.root / "pictures").mkdir(exist_ok=True)
         (self.root / "pictures" / "2026-12-12-0f3a9c41d2e7.webp").write_bytes(b"RIFF\x00\x01picture")
         r = self.make()
@@ -65,6 +69,7 @@ class Backup(Base):
         self.assertEqual((out["root"] / "pictures/2026-12-12-0f3a9c41d2e7.webp").read_bytes(), b"RIFF\x00\x01picture")
         for private in ("helper.json", "backup.key", "backup.json"):
             self.assertFalse((out["root"] / "system/state" / private).exists(), private)
+        self.assertEqual([p.name for p in (out["root"] / "panel").rglob("*")], ["README.md"])
         git = lambda *a: subprocess.run(["git", *a], cwd=out["root"], capture_output=True, text=True).stdout
         self.assertIn("first", git("log", "--oneline"))
         self.assertEqual(git("remote"), "")

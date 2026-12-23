@@ -1,0 +1,5 @@
+out/
+state/
+client.json
+Second brain.exe
+__pycache__/
