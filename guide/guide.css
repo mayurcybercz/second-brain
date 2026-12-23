@@ -84,7 +84,7 @@
 .phone img{display:block;height:min(74vh,660px);width:auto;border-radius:36px}
 .phones{display:flex;align-items:center;justify-content:center;flex:none;margin:0 auto}#guide .phones .phone{margin:0;position:relative}#guide .phones .back{transform:scale(.86);margin-right:clamp(-120px,calc(9vw - 190px),-60px)}
 /* 23:40, the corner of a Windows screen. The panel has the real one's colours and sizes (panel/app/Panel.xaml), a little larger to read */
-#guide #panel>.corner{position:relative;flex:none;width:clamp(340px,37vw,480px);height:572px;padding:0;margin:0 clamp(46px,24vw - 219px,300px) 0 auto;border-radius:0 0 30px 0;font-size:15.5px;line-height:1.35}
+#guide #panel>.corner{position:relative;flex:none;width:clamp(340px,37vw,480px);height:572px;padding:0;margin:0 clamp(66px,24vw - 219px,300px) 0 auto;border-radius:0 0 30px 0;font-size:15.5px;line-height:1.35}
 .corner::before{content:"";position:absolute;inset:0;border:solid #0b1024;border-width:0 11px 11px 0;border-radius:0 0 30px 0;background:linear-gradient(#2a3f86,#5b6fc0 70%,#8f8fd0);-webkit-mask:radial-gradient(112% 112% at 100% 100%,#000 46%,transparent 84%);mask:radial-gradient(112% 112% at 100% 100%,#000 46%,transparent 84%)}
 .taskbar{position:absolute;right:11px;bottom:11px;left:0;height:50px;display:flex;align-items:center;justify-content:flex-end;gap:13px;padding:0 16px;border-radius:0 0 19px 0;background:linear-gradient(90deg,transparent,rgba(16,22,46,.92) 34%);color:#f0f4ff}
 .taskbar span{font-size:14px;font-feature-settings:"tnum"}
@@ -132,6 +132,7 @@
 /* the web draws under the text: let the page scroll over it */
 [data-mode=guide] :is(#web,.web,#island,#stage canvas){touch-action:pan-y!important;cursor:default}
 @media (hover:hover) and (pointer:fine){.rail a:hover span{background:var(--thick)}.flyout button:hover:enabled{background:var(--tint)}.taskbar .mark:hover{background:rgba(240,244,255,.2)}.tries button:hover,.questions button:hover{text-decoration-thickness:2px}}
+@media (max-height:780px){.rail{gap:0;top:calc(50% + 20px)}.rail span{padding:1px 10px 2px;font-size:13px}}
 @media (max-width:1249px){
   .phones{position:relative;right:52px}#guide #pictures>.pins{margin:0 46px 0 0}.pins .col:nth-child(3){display:none}
   #guide section[data-web]:not(.read){align-items:flex-end;padding-bottom:60px}#guide section[data-web]:not(.read)>div{width:min(640px,100%)}
