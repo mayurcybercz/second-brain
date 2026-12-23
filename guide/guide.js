@@ -128,6 +128,29 @@ const Guide = (() => {
     }
   }
 
+  /* ---- 23:40: the panel by the clock, acted out. It says what the real one says (panel/bridge.py), and switches nothing */
+  const P = { brain: "active", phone: true, last: "today at 21:30", copies: 6, late: false, choosing: false, busy: "" }, mark = $(".taskbar .mark"), flyout = $(".flyout"), late = $(".late");
+  const lines = () => [
+    P.brain === "active" ? ["pc", "ok", "Second brain active", "Next upkeep tomorrow at 21:30", "Pause"] : P.brain === "paused" ? ["pc", "off", "Second brain paused", "Until " + P.until, "Start"]
+      : P.brain === "open" ? ["pc", "off", "Second brain open", "Switched off: no upkeep, no backup", "Start"] : ["pc", "off", "Second brain switched off", "No upkeep, no backup", "Start"],
+    !P.phone ? ["phone", "off", "Phone disconnected", "Its changes wait until you connect", "Connect"] : /paused|off/.test(P.brain) ? ["phone", "off", "Phone waits", "Its changes come when your brain is back"] : ["phone", "ok", "Phone connected", "Last seen today at 23:10", "Disconnect"],
+    P.late ? ["cloud", "warn", "Your backup is late", "Last good copy 14 June at 21:30", "Back up"] : ["cloud", "ok", "Backed up " + P.last, P.copies + " copies", "Back up"],
+    ["key", "ok", "Tailscale signed in", "Until 14 November"]];
+  const PRESS = { Start: ["Starting", { brain: "active" }], Connect: ["Connecting", { phone: true }], Disconnect: ["One moment", { phone: false }], "Back up": ["Backing up", { last: "today at 23:40", copies: 7, late: false }] };
+  const PAUSE = [["1 hour", { brain: "paused", until: "tomorrow at 00:40" }], ["2 hours", { brain: "paused", until: "tomorrow at 01:40" }], ["Until morning", { brain: "paused", until: "tomorrow at 06:00" }], ["Switch off", { brain: "off" }]];
+  function beside(focus) {
+    const all = lines(), tone = all[0][1] === "off" ? "off" : all.some(l => l[1] === "warn") ? "warn" : "ok", bad = all.find(l => l[1] === "warn");
+    const act = (id, word, then) => { P.busy = id; P.word = word; P.choosing = false; beside(); setTimeout(() => { Object.assign(P, then, { busy: "" }); beside(id); }, id === "cloud" ? 1500 : 800); };
+    $("ul", flyout).replaceChildren(...all.map(([id, look, text, sub, label]) => h("li", { class: look, "data-id": id }, icon(look === "warn" ? "warn" : id), h("div", { role: "status" }, text, h("small", null, sub)),
+      label && h("button", { type: "button", disabled: !!P.busy, "aria-label": P.busy === id ? null : label + ": " + text, "aria-expanded": label === "Pause" ? String(P.choosing) : null, onclick: () => { if (label === "Pause") { P.choosing = !P.choosing; beside(id); } else act(id, ...PRESS[label]); } }, P.busy === id ? P.word : label),
+      id === "pc" && P.choosing && h("div", { class: "how" }, PAUSE.map(([t, then]) => h("button", { type: "button", onclick: () => act(id, "Stopping", then) }, t)), h("small", null, "After a pause it starts by itself. Switched off, it stays off until you start it: no upkeep and no backup.")))));
+    mark.className = "mark " + tone; mark.setAttribute("aria-label", all[0][2] + (bad ? ". " + bad[2] : "")); mark.title = mark.getAttribute("aria-label"); late.disabled = P.late || !!P.busy;
+    const b = focus && $(`[data-id=${focus}] button`, flyout); if (b) b.focus({ preventScroll: true });
+  }
+  const unfold = yes => { flyout.classList.toggle("shut", !yes); mark.setAttribute("aria-expanded", String(yes)); };
+  mark.addEventListener("click", () => unfold(flyout.classList.contains("shut"))); late.addEventListener("click", () => { Object.assign(P, { late: true, brain: "active", choosing: false }); unfold(true); beside(); });
+  $(".wake").addEventListener("click", () => { if (P.brain === "paused") P.brain = "active"; if (P.brain === "off") P.brain = "open"; P.choosing = false; beside(); });
+
   /* ---- the sample brain: the engine's own page, on the same data */
   const go = (hash, smooth) => { const el = parts.find(p => "#" + p.id === hash) || parts[0]; const card = $(".glass", el), fits = card && wide() && card.offsetHeight < innerHeight - 40; (fits ? card : el).scrollIntoView({ block: fits ? "center" : "start", behavior: smooth && !Look.calm ? "smooth" : "auto" }); };
   function enter() {
@@ -165,7 +188,7 @@ const Guide = (() => {
   window.addEventListener("hashchange", turned);
   window.addEventListener("scroll", () => scrolled(), { passive: true });
   window.addEventListener("resize", () => scrolled(true));
-  history.scrollRestoration = "manual"; held(); understood(); tasks(); habit(); offer(); pins(); lookback(); grown();
+  history.scrollRestoration = "manual"; held(); understood(); tasks(); habit(); offer(); pins(); lookback(); grown(); beside();
   if (SAMPLE.test(location.hash)) { at = 0; enter(); } else { if (location.hash.length > 1) go(location.hash); scrolled(true); }
   return { get mode() { return mode; }, H };
 })();

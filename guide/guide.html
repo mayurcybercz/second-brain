@@ -3,12 +3,19 @@
 <head>
 <meta charset="utf-8">
 <title>Living second brain</title>
-<meta name="claude:search" content="A visual guide to an open second brain: plain text notes that file, link and repair themselves. Scroll through one day with it, see how something you add finds its place, how pictures hang on one wall, how habits grow like trees, what a week looks like in review, what an AI may suggest, how private notes, the phone and backups work, where the idea comes from, and why it is built this way. Includes a full sample brain to click through.">
+<meta name="claude:search" content="A visual guide to an open second brain: plain text notes that file, link and repair themselves. Scroll through one day with it, see how something you add finds its place, how pictures hang on one wall, how habits grow like trees, what a week looks like in review, what an AI may suggest, how private notes, the phone, the panel by the Windows clock and backups work, where the idea comes from, and why it is built this way. Includes a full sample brain to click through.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>{{CSS}}</style>
 </head>
 <body>
-<svg width="0" height="0" class="defs" aria-hidden="true">{{SCENES}}</svg>
+<svg width="0" height="0" class="defs" aria-hidden="true">{{SCENES}}
+<symbol id="i-pc" viewBox="0 0 20 20"><path d="M6.300 16.500H4.500a1 1 0 0 1-1-1v-11a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v1.300M5.700 6.200h1.600"/><rect x="7.300" y="8" width="9.700" height="6.200" rx="1.200"/><path d="M12.150 14.200v2.300M9.900 16.500h4.500"/></symbol>
+<symbol id="i-cloud" viewBox="0 0 20 20"><path d="M5.800 15.500a3.400 3.400 0 0 1-.4-6.780 4.700 4.700 0 0 1 9.200 0 3.400 3.400 0 0 1-.4 6.780z"/></symbol>
+<symbol id="i-key" viewBox="0 0 20 20"><circle cx="12.700" cy="7.300" r="4"/><path d="M9.800 10.200l-6.300 6.300M5.700 14.300l1.900 1.900M8 12l1.500 1.500"/></symbol>
+<symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 3.400l7.200 12.800H2.800zM10 8.300v3.700M10 14v.1"/></symbol>
+<symbol id="i-up" viewBox="0 0 20 20"><path d="M5 12.300l5-5 5 5"/></symbol>
+<symbol id="i-wifi" viewBox="0 0 20 20"><path d="M2.800 8.300a10.200 10.200 0 0 1 14.400 0M5.500 11.100a6.400 6.400 0 0 1 9 0M8.100 13.800a2.700 2.700 0 0 1 3.800 0M10 16.200v.1"/></symbol>
+<symbol id="i-sound" viewBox="0 0 20 20"><path d="M3.200 8v4h2.600l3.900 3.300V4.700L5.800 8zM12.700 7.500a3.600 3.600 0 0 1 0 5M15 5.300a6.700 6.700 0 0 1 0 9.400"/></symbol></svg>
 <div id="stage"><div id="sky" aria-hidden="true"></div><div id="island" hidden></div><div id="web" hidden></div></div>
 
 <main id="guide">
@@ -118,6 +125,18 @@
   <p>The words of private notes come along too, but locked. Your PIN opens one note at a time. Their pictures show without it, and a note with a password in it never goes to the phone.</p>
   <p class="more">The lock stops whoever finds your phone. An expert who copies its storage could try every 4-digit PIN in seconds, and every 12-digit one only in years. So take a long PIN, and keep the phone's own screen lock on.</p>
 </div><div class="phones"><figure class="phone back"><img src="{{PIN}}" width="390" height="800" alt="A private note on the phone: its picture shows, its words are covered until the PIN is given."></figure><figure class="phone"><img src="{{PHONE}}" width="390" height="800" alt="The brain on a phone at night: the island on top, below it a note that waits for the computer to come back."></figure></div></section>
+
+<section id="panel" data-at="23:40" data-name="Panel" data-bare><div class="glass">
+  <h2>One look beside the clock</h2>
+  <p>On Windows, your brain can have an icon next to the clock. A click on it shows whether the brain is active, whether your phone is connected, and when your last backup was made.</p>
+  <p>Pause it for an hour or until morning, and it starts again by itself. The icon is grey until then. A yellow dot means that something needs a look.</p>
+  <p class="go"><button class="btn late" type="button">Let a backup be late</button></p>
+  <p class="more">Press anything on the panel: here it only pretends.</p>
+  <p class="more">This is an extra that you build yourself, in a few seconds, with what Windows already has. It is new: it has run on one computer, and its buttons for the phone were only tested with a stand-in for the connection.</p>
+</div><div class="corner" role="group" aria-label="The corner of a Windows screen, with the panel by the clock">
+  <div class="flyout" id="flyout"><a class="wake" href="#daily">Open second brain</a><ul></ul></div>
+  <div class="taskbar"><svg class="icon" aria-hidden="true"><use href="#i-up"/></svg><button class="mark" type="button" aria-expanded="true" aria-controls="flyout"><img src="{{ICON}}" width="24" height="24" alt=""></button><svg class="icon" aria-hidden="true"><use href="#i-wifi"/></svg><svg class="icon" aria-hidden="true"><use href="#i-sound"/></svg><span>23:40</span></div>
+</div></section>
 
 <section id="mend" data-at="2:00" data-name="Repair" data-web="all"><div class="glass">
   <h2>While you sleep, it repairs itself</h2>

@@ -149,7 +149,7 @@ def assemble(data: dict, repo: str) -> str:
     sample = f"/* the engine's own page, with a stand-in for its helper */\nfunction openSample(fetch, navigator, confirm, addEventListener, setInterval, away, sampled) {{\n{parts}\nreturn {{ refresh, look }};\n}}"
     out = read(HERE / "guide.html")
     for slot, value in {"SCENES": scenes.symbols() + icons, "SHELL": shell, "CSS": scenes.css() + read(PARTS / "page.css") + read(HERE / "guide.css"),
-                        "PHONE": webp(HERE / "phone.webp"), "PIN": webp(HERE / "phone-pin.webp"), "KIT": embed, "THREE": js(read(PARTS / "three.min.js")), "SCRIPT": js(scripts + "\n" + sample + "\n" + read(HERE / "guide.js")),
+                        "PHONE": webp(HERE / "phone.webp"), "PIN": webp(HERE / "phone-pin.webp"), "ICON": "data:image/png;base64," + base64.b64encode((PARTS / "icon-192.png").read_bytes()).decode(), "KIT": embed, "THREE": js(read(PARTS / "three.min.js")), "SCRIPT": js(scripts + "\n" + sample + "\n" + read(HERE / "guide.js")),
                         "REPO": repo}.items():
         assert "{{" + slot + "}}" in out, slot
         out = out.replace("{{" + slot + "}}", value)
@@ -189,7 +189,7 @@ def check(brain, data) -> int:
             bad += 1
             print(f"differs: {t[:70]!r}\n   engine {x}\n   guide  {y}")
     print(f"{len(texts) - bad} of {len(texts)} sentences find the same place, title and time")
-    return 1 if bad + check_habits(data) else 0
+    return 1 if bad + check_habits(data) + check_panel() else 0
 
 
 def check_habits(data) -> int:
@@ -202,6 +202,18 @@ def check_habits(data) -> int:
     for b in bad:
         print("counts differently: {}\n   engine {} {}\n   guide  {} {}".format(*b))
     print(f"{len(data['model']['day']['habits']) - len(bad)} of {len(data['model']['day']['habits'])} habits have the same record")
+    return len(bad)
+
+
+def check_panel() -> int:
+    """The panel by the clock says in the guide what it says in real life. Days, hours and numbers are the guide's own."""
+    part = re.search(r"const lines = .*?(?=  function beside)", read(HERE / "guide.js"), re.S)[0]
+    said = {w for w in re.findall(r'"([^"]*)"', part) if re.search("[A-Z]", w)} | {"After a pause it starts by itself. Switched off, it stays off until you start it: no upkeep and no backup."}
+    real = "".join(read(ROOT / "panel" / f) for f in ("bridge.py", "app/Panel.cs"))
+    bad = [w for w in sorted(said) if re.split(r"tomorrow at|today at|\d(?! hour)", w)[0].strip() not in real]
+    for w in bad:
+        print(f"the real panel does not say: {w}")
+    print(f"{len(said) - len(bad)} of {len(said)} lines of the panel are the real ones")
     return len(bad)
 
 

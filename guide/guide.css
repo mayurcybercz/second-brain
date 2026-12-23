@@ -83,6 +83,22 @@
 #guide .phone{margin:0 auto;padding:9px;border-radius:44px;background:#0b1024;box-shadow:0 0 0 1px rgba(190,205,255,.25),0 40px 90px -20px #000;flex:none}
 .phone img{display:block;height:min(74vh,660px);width:auto;border-radius:36px}
 .phones{display:flex;align-items:center;justify-content:center;flex:none;margin:0 auto}#guide .phones .phone{margin:0;position:relative}#guide .phones .back{transform:scale(.86);margin-right:clamp(-120px,calc(9vw - 190px),-60px)}
+/* 23:40, the corner of a Windows screen. The panel has the real one's colours and sizes (panel/app/Panel.xaml), a little larger to read */
+#guide #panel>.corner{position:relative;flex:none;width:clamp(340px,37vw,480px);height:572px;padding:0;margin:0 clamp(46px,24vw - 219px,300px) 0 auto;border-radius:0 0 30px 0;font-size:15.5px;line-height:1.35}
+.corner::before{content:"";position:absolute;inset:0;border:solid #0b1024;border-width:0 11px 11px 0;border-radius:0 0 30px 0;background:linear-gradient(#2a3f86,#5b6fc0 70%,#8f8fd0);-webkit-mask:radial-gradient(112% 112% at 100% 100%,#000 46%,transparent 84%);mask:radial-gradient(112% 112% at 100% 100%,#000 46%,transparent 84%)}
+.taskbar{position:absolute;right:11px;bottom:11px;left:0;height:50px;display:flex;align-items:center;justify-content:flex-end;gap:13px;padding:0 16px;border-radius:0 0 19px 0;background:linear-gradient(90deg,transparent,rgba(16,22,46,.92) 34%);color:#f0f4ff}
+.taskbar span{font-size:14px;font-feature-settings:"tnum"}
+.taskbar .mark{position:relative;display:grid;place-items:center;width:44px;height:44px;margin:0 -7px;padding:0;border:0;border-radius:8px;background:none}.taskbar .mark[aria-expanded=true]{background:rgba(240,244,255,.14)}
+.taskbar img{display:block;border-radius:6px;transition:filter .2s}.taskbar .mark.off img{filter:grayscale(1) brightness(1.25)}
+.taskbar .mark.warn::after{content:"";position:absolute;right:7px;bottom:7px;width:11px;height:11px;border-radius:50%;background:#ffcf5c;border:2px solid #10162e}
+.flyout{position:absolute;right:23px;bottom:73px;width:min(376px,calc(100% - 34px));padding:16px 16px 8px;border-radius:10px;background:var(--bg);color:var(--ink);box-shadow:0 0 0 1px var(--line),0 24px 50px -16px rgba(4,8,28,.75);transform-origin:80% 100%;transition:opacity .16s var(--out),transform .16s var(--out),visibility .16s}
+.flyout.shut{opacity:0;transform:translateY(10px);visibility:hidden}
+#guide .flyout .wake{display:block;margin-bottom:8px;padding:11px;border-radius:8px;background:var(--focus);color:var(--tick);text-align:center;font-weight:600;font-size:16px;text-decoration:none}
+.flyout li{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:2px 12px;align-items:center;min-height:64px;padding:10px 0;border-top:1px solid var(--line)}
+.flyout .icon{width:23px;height:23px;stroke-width:1.4;color:var(--soft)}.flyout .ok .icon{color:var(--green)}.flyout .warn .icon{color:var(--star)}
+.flyout small{display:block;margin-top:1px;font-size:13.5px;color:var(--soft)}
+.flyout button{min-height:36px;padding:5px 12px 6px;border:1px solid color-mix(in srgb,var(--ink) 34%,transparent);border-radius:8px;background:none;font-size:14.5px}.flyout button:active{transform:scale(.97)}.flyout button:disabled{opacity:.55}
+.flyout .how{grid-column:2/4;display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}.flyout .how small{flex-basis:100%}
 /* 02:00 */
 .ticks{margin-top:14px!important}.ticks li{position:relative;padding:9px 0 9px 30px;border-top:1px solid var(--line);font-size:16px;line-height:1.4}
 .ticks li::before{content:"";position:absolute;left:4px;top:12px;width:7px;height:13px;border:solid var(--green);border-width:0 2.5px 2.5px 0;transform:rotate(42deg)}
@@ -115,7 +131,7 @@
 [data-mode=guide] #web :is(.tools,.key,.legend){display:none}
 /* the web draws under the text: let the page scroll over it */
 [data-mode=guide] :is(#web,.web,#island,#stage canvas){touch-action:pan-y!important;cursor:default}
-@media (hover:hover) and (pointer:fine){.rail a:hover span{background:var(--thick)}.tries button:hover,.questions button:hover{text-decoration-thickness:2px}}
+@media (hover:hover) and (pointer:fine){.rail a:hover span{background:var(--thick)}.flyout button:hover:enabled{background:var(--tint)}.taskbar .mark:hover{background:rgba(240,244,255,.2)}.tries button:hover,.questions button:hover{text-decoration-thickness:2px}}
 @media (max-width:1249px){
   .phones{position:relative;right:52px}#guide #pictures>.pins{margin:0 46px 0 0}.pins .col:nth-child(3){display:none}
   #guide section[data-web]:not(.read){align-items:flex-end;padding-bottom:60px}#guide section[data-web]:not(.read)>div{width:min(640px,100%)}
@@ -131,7 +147,8 @@
   #guide .first h1{font-size:31px}
   #guide section[data-web]:not(.read){padding-top:86vh;min-height:170vh}#guide section[data-web]:not(.read)>div{width:100%}
   #guide .read{padding:80px 14px}#guide .calmbtn{right:12px;top:12px}
-  .phones{right:0}#guide :is(#pocket,#pictures){flex-direction:column;align-items:center;justify-content:flex-end;padding-top:90px}#guide #pictures>.pins{flex:none;width:100%;gap:9px;margin:0 auto}.pins .col{gap:9px}
+  .phones{right:0}#guide :is(#pocket,#pictures,#panel){flex-direction:column;align-items:center;justify-content:flex-end;padding-top:90px}#guide #pictures>.pins{flex:none;width:100%;gap:9px;margin:0 auto}.pins .col{gap:9px}
+  #guide #panel>.corner{width:min(480px,100%);height:auto;margin:0 auto;padding:40px 19px 73px 4px}.flyout{position:relative;inset:auto;width:min(376px,100%);margin-left:auto;padding:14px 14px 6px}.flyout li{gap:2px 10px}.flyout button{min-height:42px;padding:5px 11px 6px}
   #guide .phone{padding:7px;border-radius:32px}.phone img{height:min(46vh,400px);border-radius:26px}#guide .phones .back{margin-right:-64px}
   .samplebar span{display:none}.samplebar{padding:6px;left:auto;right:12px;translate:none}
 }
